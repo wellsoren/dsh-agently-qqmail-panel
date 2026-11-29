@@ -2,3 +2,7 @@ node_modules/
 *.log
 .DS_Store
 .tmp/
+
+# Local-only working documents, kept out of the published repository.
+DESIGN.md
+test/

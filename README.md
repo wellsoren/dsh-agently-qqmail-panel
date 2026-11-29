@@ -80,8 +80,10 @@ All keys are optional; defaults shown.
 
 ```bash
 pnpm install
-node test/run.mjs     # 62 checks: digests, exit codes, sanitizing, file names, routes
 ```
+
+The self-test suite — 62 checks over digests, exit codes, sanitizing, file names and routes — is kept
+out of this repository and runs locally as `node test/run.mjs`.
 
 Verified against a live mailbox: `--version`/`auth status`/`+me`/`+list`/`+read` normalization, the
 `202 → 409 (tampered) → 200 → 409 (replayed)` send cycle with an attachment, `+trash` then `+delete`,
