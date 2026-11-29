@@ -71,13 +71,14 @@ window.__ModuleLoader__.load({
       'action.retry': '重试',
       'action.addAttachment': '添加附件',
       'action.remove': '移除',
-      'compose.title': '写新邮件',
-      'compose.replyTitle': '回复',
-      'compose.replyAllTitle': '全部回复',
-      'compose.forwardTitle': '转发',
+      'compose.title': '新邮件',
+      'compose.replyTitle': '回复邮件',
+      'compose.replyAllTitle': '回复全部',
+      'compose.forwardTitle': '转发邮件',
       'compose.to': '收件人',
       'compose.cc': '抄送',
       'compose.bcc': '密送',
+      'compose.from': '发件人',
       'compose.subject': '主题',
       'compose.body': '正文',
       'compose.format': '正文格式',
@@ -87,12 +88,23 @@ window.__ModuleLoader__.load({
       'compose.replyAll': '回复全部收件人',
       'compose.includeAttachments': '包含原邮件附件',
       'compose.attachments': '附件',
-      'compose.send': '审阅并发送',
+      'compose.send': '发送',
       'compose.addressHint': '多个地址用逗号或分号分隔',
       'compose.addressInvalid': '地址格式不正确：{address}',
+      'compose.bodyPlaceholder': '写点什么…',
+      'compose.toRequired': '请填写收件人',
+      'compose.subjectRequired': '请填写主题',
+      'compose.bodyRequired': '请填写正文',
+      'compose.subjectAuto': '自动沿用原主题',
+      'compose.derivedHintTitle': '由原邮件决定，不可修改',
+      'compose.accountUnknown': '当前登录账号',
+      'compose.recipientUnknown': '（无收件人）',
+      'compose.listSeparator': '、',
+      'compose.sent': '邮件已发送',
       'state.empty.inbox': '收件箱是空的',
       'state.empty.search': '没有匹配的邮件',
       'state.empty.none': '这里没有邮件',
+      'state.empty.reader': '选择一封邮件查看内容',
       'state.loading': '加载中…',
       'state.uploading': '上传中…',
       'state.uploadFailed': '附件上传失败',
@@ -126,6 +138,9 @@ window.__ModuleLoader__.load({
       'confirm.confirmDelete': '确认永久删除',
       'confirm.confirmDeleteAll': '清空回收站',
       'confirm.confirmTrash': '确认移入回收站',
+      'confirm.replyAll': '回复全部收件人',
+      'confirm.yes': '是',
+      'confirm.no': '否',
       'confirm.confirmStringHint': '请输入 DELETE ALL 以继续',
       'confirm.confirmStringPlaceholder': 'DELETE ALL',
       'confirm.confirmLogout': '确认登出',
@@ -239,6 +254,7 @@ window.__ModuleLoader__.load({
       'compose.to': 'To',
       'compose.cc': 'Cc',
       'compose.bcc': 'Bcc',
+      'compose.from': 'From',
       'compose.subject': 'Subject',
       'compose.body': 'Body',
       'compose.format': 'Body format',
@@ -248,12 +264,23 @@ window.__ModuleLoader__.load({
       'compose.replyAll': 'Reply to all recipients',
       'compose.includeAttachments': 'Include the original attachments',
       'compose.attachments': 'Attachments',
-      'compose.send': 'Review and send',
+      'compose.send': 'Send',
       'compose.addressHint': 'Separate addresses with commas or semicolons',
       'compose.addressInvalid': 'Invalid address: {address}',
+      'compose.bodyPlaceholder': 'Write a message…',
+      'compose.toRequired': 'Add a recipient',
+      'compose.subjectRequired': 'Add a subject',
+      'compose.bodyRequired': 'Write the body first',
+      'compose.subjectAuto': 'Kept from the original',
+      'compose.derivedHintTitle': 'Decided by the original message',
+      'compose.accountUnknown': 'Current account',
+      'compose.recipientUnknown': '(no recipient)',
+      'compose.listSeparator': ', ',
+      'compose.sent': 'Message sent',
       'state.empty.inbox': 'Your inbox is empty',
       'state.empty.search': 'No message matches',
       'state.empty.none': 'Nothing here',
+      'state.empty.reader': 'Select a message to read',
       'state.loading': 'Loading…',
       'state.uploading': 'Uploading…',
       'state.uploadFailed': 'The attachment could not be uploaded',
@@ -287,6 +314,9 @@ window.__ModuleLoader__.load({
       'confirm.confirmDelete': 'Delete permanently',
       'confirm.confirmDeleteAll': 'Empty the trash',
       'confirm.confirmTrash': 'Move to trash',
+      'confirm.replyAll': 'Reply to all',
+      'confirm.yes': 'Yes',
+      'confirm.no': 'No',
       'confirm.confirmStringHint': 'Type DELETE ALL to continue',
       'confirm.confirmStringPlaceholder': 'DELETE ALL',
       'confirm.confirmLogout': 'Sign out',
@@ -344,8 +374,8 @@ window.__ModuleLoader__.load({
 .aqp-main{display:flex;flex:1;min-width:0;min-height:0}
 .aqp-listPane{display:flex;flex-direction:column;width:340px;flex:none;min-height:0;border-right:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.24))}
 .aqp-toolbar{display:flex;align-items:center;gap:6px;padding:8px;flex-wrap:wrap}
-.aqp-input,.aqp-textarea,.aqp-select{font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.32));border-radius:var(--dsw-radius-sm,6px);padding:6px 8px;min-width:0}
-.aqp-input:focus-visible,.aqp-textarea:focus-visible,.aqp-select:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-1px}
+.aqp-input,.aqp-select{font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.32));border-radius:var(--dsw-radius-sm,6px);padding:6px 8px;min-width:0}
+.aqp-input:focus-visible,.aqp-select:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-1px}
 .aqp-grow{flex:1;min-width:0}
 .aqp-btn{display:inline-flex;align-items:center;gap:6px;font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.32));border-radius:var(--dsw-radius-sm,6px);padding:5px 10px;cursor:pointer;white-space:nowrap}
 .aqp-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
@@ -388,10 +418,47 @@ window.__ModuleLoader__.load({
 .aqp-row{display:flex;gap:10px;padding:4px 0;font-size:13px;align-items:flex-start}
 .aqp-rowKey{flex:none;width:78px;opacity:.66}
 .aqp-rowValue{flex:1;min-width:0;word-break:break-word;white-space:pre-wrap}
-.aqp-compose{display:flex;flex-direction:column;flex:1;min-height:0;padding:10px 14px;gap:8px}
 .aqp-field{display:flex;gap:8px;align-items:center}
 .aqp-field > label{flex:none;width:64px;opacity:.7;font-size:13px}
-.aqp-textarea{min-height:180px;resize:vertical;line-height:1.55;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+/* Compose sheet: a header bar, one row per header field, a body that takes the
+   rest of the pane, and the write tools along the bottom edge. */
+.aqp-compose{display:flex;flex-direction:column;flex:1;min-height:0;background:transparent;font-size:15px}
+.aqp-composeHead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);align-items:center;gap:8px;min-height:52px;padding:0 6px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.2))}
+.aqp-composeCancel{justify-self:start;font:inherit;font-size:15px;color:var(--dsw-alias-state-business-primary,#4d6bfe);background:transparent;border:none;border-radius:var(--dsw-radius-sm,8px);padding:8px 10px;min-height:36px;cursor:pointer;white-space:nowrap}
+.aqp-composeCancel:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
+.aqp-composeTitle{justify-self:center;min-width:0;max-width:100%;margin:0;font-size:15px;font-weight:600;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aqp-composeSend{justify-self:end;display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:15px;font-weight:600;color:var(--dsw-alias-state-business-primary,#4d6bfe);background:transparent;border:none;border-radius:var(--dsw-radius-sm,8px);padding:8px 10px;min-height:36px;cursor:pointer;white-space:nowrap}
+.aqp-composeSend:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
+.aqp-composeSend:disabled{opacity:.45;cursor:default}
+.aqp-composeCancel:focus-visible,.aqp-composeSend:focus-visible,.aqp-composeMini:focus-visible,.aqp-composeTool:focus-visible,.aqp-composeSelect:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-2px}
+.aqp-composeFields{flex:none;display:flex;flex-direction:column}
+.aqp-composeRow{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border-bottom:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.16))}
+.aqp-composeRow:focus-within{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}
+.aqp-composeLabel{flex:none;width:52px;font-size:13px;color:var(--dsw-alias-label-secondary,rgba(127,127,127,.9))}
+.aqp-composeValue{flex:1;min-width:0;font-size:15px;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aqp-composeWrap{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.aqp-composeMuted{color:var(--dsw-alias-label-secondary,rgba(127,127,127,.9))}
+.aqp-composeInput{flex:1;min-width:0;width:100%;font:inherit;font-size:15px;line-height:1.45;color:inherit;background:transparent;border:none;outline:none;padding:0}
+.aqp-composeInput::placeholder,.aqp-composeTextarea::placeholder{color:var(--dsw-alias-label-tertiary,rgba(127,127,127,.72))}
+.aqp-composeRowTools{flex:none;display:flex;align-items:center;gap:2px}
+.aqp-composeMini{font:inherit;font-size:12px;color:var(--dsw-alias-label-secondary,rgba(127,127,127,.9));background:transparent;border:none;border-radius:var(--dsw-radius-sm,8px);padding:4px 6px;cursor:pointer;white-space:nowrap}
+.aqp-composeMini:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,inherit)}
+.aqp-composeHint{flex:none;font-size:12px;color:var(--dsw-alias-label-tertiary,rgba(127,127,127,.72));white-space:nowrap}
+.aqp-composeBody{flex:1;min-height:0;display:flex;padding:10px 16px 12px}
+.aqp-composeTextarea{flex:1;min-height:0;width:100%;font:inherit;font-size:15px;line-height:1.7;color:inherit;background:transparent;border:none;outline:none;resize:none;padding:0}
+.aqp-composeUploads{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 8px}
+.aqp-composeChipX{font:inherit;font-size:13px;line-height:1;background:transparent;border:none;color:inherit;opacity:.6;cursor:pointer;padding:0 2px}
+.aqp-composeChipX:hover{opacity:1}
+.aqp-composeError{flex:none;margin:0 16px 8px;font-size:12.5px;color:var(--dsw-alias-state-error-primary,#d33)}
+.aqp-composeFoot{flex:none;display:flex;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.2));flex-wrap:wrap}
+.aqp-composeTool{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;color:var(--dsw-alias-label-secondary,rgba(127,127,127,.9));background:transparent;border:none;border-radius:var(--dsw-radius-sm,8px);padding:6px 8px;min-height:34px;cursor:pointer}
+.aqp-composeTool:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,inherit)}
+.aqp-composeTool:disabled{opacity:.5;cursor:default}
+.aqp-composeSelect{appearance:none;-webkit-appearance:none;font:inherit;font-size:13px;color:inherit;background:transparent;border:none;border-radius:var(--dsw-radius-sm,8px);padding:4px 2px;cursor:pointer}
+.aqp-composeSpacer{flex:1;min-width:0}
+.aqp-composeChevron{font-size:10px;line-height:1;color:var(--dsw-alias-label-tertiary,rgba(127,127,127,.72));margin-left:-4px}
+.aqp-composeToggle{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--dsw-alias-label-secondary,rgba(127,127,127,.9));white-space:nowrap;min-height:34px;cursor:pointer}
+.aqp-composeToggle input{accent-color:var(--dsw-alias-state-business-primary,#4d6bfe)}
 .aqp-notice{font-size:12px;padding:6px 10px;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
 .aqp-error{color:var(--dsw-alias-state-error-primary,#d33)}
 .aqp-gate{display:flex;align-items:center;justify-content:center;height:100%;padding:24px}
@@ -428,7 +495,11 @@ window.__ModuleLoader__.load({
 .aqp-extras>summary{cursor:pointer;min-height:36px;padding:7px 0;list-style:revert}
 .aqp-frameFillWrap{display:flex;flex:1;min-height:0;padding:10px 12px 12px}
 .aqp-frameFill{flex:1;min-height:0;height:auto}
-.aqp-narrow .aqp-input,.aqp-narrow .aqp-textarea,.aqp-narrow .aqp-select{font-size:16px}
+.aqp-narrow .aqp-input,.aqp-narrow .aqp-select,.aqp-narrow .aqp-composeInput,.aqp-narrow .aqp-composeSelect,.aqp-narrow .aqp-composeTextarea{font-size:16px}
+.aqp-narrow .aqp-composeRow{min-height:52px}
+.aqp-narrow .aqp-composeCancel,.aqp-narrow .aqp-composeSend{min-height:40px}
+.aqp-narrow .aqp-composeTool,.aqp-narrow .aqp-composeToggle{min-height:40px}
+.aqp-narrow .aqp-composeMini{display:inline-flex;align-items:center;min-height:36px;padding:6px 8px;font-size:14px}
 .aqp-narrow .aqp-btn{min-height:38px;padding:7px 11px}
 .aqp-narrow .aqp-item{padding:12px 14px}
 .aqp-narrow .aqp-toolbar{padding:6px 8px;gap:6px}
@@ -1109,7 +1180,50 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Composer({ t, mode, message, onCancel, onStage, busy, onUpload, onDiscardUpload }) {
+    /** One header row: a fixed-width label, the value, and optional tools. */
+    function ComposeRow({ label, htmlFor, tools, children }) {
+      // A read-only row has no control to point at, so its label is plain text:
+      // a <label> without a target is a broken association for a screen reader.
+      const labelProps = htmlFor === undefined ? { className: 'aqp-composeLabel' } : { className: 'aqp-composeLabel', htmlFor }
+      return h(
+        'div',
+        { className: 'aqp-composeRow' },
+        h(htmlFor === undefined ? 'span' : 'label', labelProps, label),
+        children,
+        tools === undefined || tools === null ? null : h('div', { className: 'aqp-composeRowTools' }, tools),
+      )
+    }
+
+    function PaperclipIcon() {
+      return h(
+        'svg',
+        {
+          width: 15,
+          height: 15,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.7,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+          'aria-hidden': 'true',
+          focusable: 'false',
+        },
+        h('path', { d: 'M20.5 11.5 12 20a5 5 0 0 1-7-7l8.5-8.5a3.5 3.5 0 0 1 5 5L10 18a2 2 0 0 1-3-3l8-8' }),
+      )
+    }
+
+    /**
+     * The compose sheet: one header bar (cancel, title, send), one row per
+     * header field, a body that takes the rest of the pane, and the write tools
+     * along the bottom edge.
+     *
+     * A reply cannot restate every field, so the rows show what the CLI will
+     * decide on its own — the recipients it replies to and the subject it
+     * carries over — as read-only values, instead of showing an input whose
+     * value the panel would silently drop.
+     */
+    function Composer({ t, mode, message, account, onCancel, onStage, busy, onUpload, onDiscardUpload }) {
       const isNew = mode === 'new'
       const isReply = mode === 'reply' || mode === 'replyAll'
       const isForward = mode === 'forward'
@@ -1117,20 +1231,73 @@ window.__ModuleLoader__.load({
       const [cc, setCc] = useState('')
       const [bcc, setBcc] = useState('')
       const [showCc, setShowCc] = useState(false)
-      const [subject, setSubject] = useState(isForward && message !== null ? `Fwd: ${message?.subject ?? ''}` : '')
+      const [showBcc, setShowBcc] = useState(false)
+      const [subject, setSubject] = useState('')
       const [body, setBody] = useState('')
       const [replyAll, setReplyAll] = useState(mode === 'replyAll')
       const [includeAttachments, setIncludeAttachments] = useState(isForward)
       const [format, setFormat] = useState('PLAIN')
       const [uploads, setUploads] = useState([])
       const [uploading, setUploading] = useState(false)
+      const [staging, setStaging] = useState(false)
       const [error, setError] = useState(null)
       const fileInput = useRef(null)
+      const bodyInput = useRef(null)
+      const toInput = useRef(null)
+
+      // A reply starts typable, with the cursor in the body; writing or
+      // forwarding starts at the recipient, the first empty field. Closing the
+      // sheet gives the focus back to whatever opened it.
+      useEffect(() => {
+        const previous = typeof document === 'undefined' ? null : document.activeElement
+        const target = isReply ? bodyInput.current : toInput.current
+        target?.focus?.()
+        return () => {
+          // The layer behind is still inert while this one unmounts, so give
+          // the focus back on the next frame.
+          if (previous === null || previous === undefined) return
+          if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => previous.focus?.())
+          else previous.focus?.()
+        }
+      }, [isReply])
 
       const formats = isNew ? ['PLAIN', 'MARKDOWN'] : ['PLAIN', 'HTML']
+      const selfEmail = typeof account?.email === 'string' ? account.email.trim().toLowerCase() : ''
+      const separator = t('compose.listSeparator')
+      const addressText = (entry) => (entry.name.length > 0 ? entry.name : entry.email)
+      const addressFull = (entry) =>
+        entry.name.length > 0 && entry.email.length > 0 ? `${entry.name} <${entry.email}>` : entry.name || entry.email
+
+      // Who a reply reaches is decided by the CLI, so the sheet reports it
+      // instead of offering an input. The display follows the reply-all toggle:
+      // the sender alone, or the whole original thread minus this account.
+      const recipients = useMemo(() => {
+        if (!isReply || message === null || message === undefined) return []
+        const seen = new Set()
+        const list = []
+        const add = (entry) => {
+          if (entry === null || entry === undefined) return
+          const email = typeof entry.email === 'string' ? entry.email.trim() : ''
+          const name = typeof entry.name === 'string' ? entry.name.trim() : ''
+          if (email.length === 0 && name.length === 0) return
+          const key = (email || name).toLowerCase()
+          if (key === selfEmail || seen.has(key)) return
+          seen.add(key)
+          list.push({ name, email })
+        }
+        add(message.from)
+        if (replyAll || list.length === 0) {
+          // Replying to your own message has no sender to answer, so fall back
+          // to the recipients the original was addressed to.
+          for (const entry of message.to ?? []) add(entry)
+          if (replyAll) for (const entry of message.cc ?? []) add(entry)
+        }
+        return list
+      }, [isReply, message, replyAll, selfEmail])
 
       const submit = () => {
         setError(null)
+        if (staging || uploading) return
         const toList = splitAddresses(to)
         const ccList = splitAddresses(cc)
         const bccList = splitAddresses(bcc)
@@ -1141,205 +1308,222 @@ window.__ModuleLoader__.load({
         }
         if (isNew) {
           if (toList.length === 0) {
-            setError(t('compose.addressInvalid', { address: t('compose.to') }))
+            setError(t('compose.toRequired'))
             return
           }
           if (subject.trim().length === 0) {
-            setError(t('compose.subject'))
+            setError(t('compose.subjectRequired'))
             return
           }
           if (body.trim().length === 0) {
-            setError(t('compose.body'))
+            setError(t('compose.bodyRequired'))
             return
           }
+        } else if (isForward && toList.length === 0) {
+          setError(t('compose.toRequired'))
+          return
         } else if (body.trim().length === 0 && !isForward) {
-          setError(t('compose.body'))
+          setError(t('compose.bodyRequired'))
           return
         }
-        onStage({
+        const attachments = () => uploads.map((entry) => ({ id: entry.id }))
+        const request = {
           path: isNew ? '/send' : isReply ? '/reply' : '/forward',
           payload: isNew
-            ? { to: toList, cc: ccList, bcc: bccList, subject: subject.trim(), body, bodyFormat: format, uploads: uploads.map((entry) => ({ id: entry.id })) }
+            ? { to: toList, cc: ccList, bcc: bccList, subject: subject.trim(), body, bodyFormat: format, uploads: attachments() }
             : isReply
-              ? { id: message.id, body, bodyFormat: format, replyAll, cc: ccList, bcc: bccList, uploads: uploads.map((entry) => ({ id: entry.id })) }
-              : { id: message.id, to: toList, cc: ccList, bcc: bccList, body, bodyFormat: format, includeAttachments, uploads: uploads.map((entry) => ({ id: entry.id })) },
-        })
+              ? { id: message.id, body, bodyFormat: format, replyAll, cc: ccList, bcc: bccList, uploads: attachments() }
+              : { id: message.id, to: toList, cc: ccList, bcc: bccList, body, bodyFormat: format, includeAttachments, uploads: attachments() },
+        }
+        // A failed preview must land in the sheet, and the button must come
+        // back regardless of how the promise settles.
+        setStaging(true)
+        void Promise.resolve()
+          .then(() => onStage(request))
+          .catch((failure) => setError(messageOf(failure, t)))
+          .finally(() => setStaging(false))
       }
 
       const cancel = async () => {
+        // Closing mid-stage would let the preview land afterwards and open a
+        // review for a draft that is already gone.
+        if (staging) return
         for (const entry of uploads) await onDiscardUpload(entry.id)
         onCancel()
       }
 
+      // The title follows the reply-all toggle: the sheet must not claim a
+      // wider audience than the checkbox actually asks for.
       const title = isNew
         ? t('compose.title')
-        : mode === 'replyAll'
-          ? t('compose.replyAllTitle')
-          : isReply
-            ? t('compose.replyTitle')
-            : t('compose.forwardTitle')
+        : isForward
+          ? t('compose.forwardTitle')
+          : replyAll
+            ? t('compose.replyAllTitle')
+            : t('compose.replyTitle')
 
-      const fields = [
-        !isReply
-          ? h(
-              'div',
-              { key: 'to', className: 'aqp-field' },
-              h('label', { htmlFor: 'aqp-to' }, t('compose.to')),
-              h('input', {
+      const rows = [
+        h(
+          ComposeRow,
+          {
+            key: 'to',
+            label: t('compose.to'),
+            htmlFor: isReply ? undefined : 'aqp-to',
+            tools: [
+              showCc
+                ? null
+                : h('button', { key: 'cc', type: 'button', className: 'aqp-composeMini', onClick: () => setShowCc(true) }, t('compose.cc')),
+              showBcc
+                ? null
+                : h('button', { key: 'bcc', type: 'button', className: 'aqp-composeMini', onClick: () => setShowBcc(true) }, t('compose.bcc')),
+            ],
+          },
+          isReply
+            ? h(
+                'span',
+                {
+                  className: 'aqp-composeValue aqp-composeWrap',
+                  title: recipients.length === 0 ? t('compose.recipientUnknown') : recipients.map(addressFull).join(separator),
+                },
+                recipients.length === 0 ? t('compose.recipientUnknown') : recipients.map(addressText).join(separator),
+              )
+            : h('input', {
                 id: 'aqp-to',
-                className: 'aqp-input aqp-grow',
+                ref: toInput,
+                className: 'aqp-composeInput',
                 value: to,
                 onChange: (event) => setTo(event.currentTarget.value),
                 placeholder: t('compose.addressHint'),
                 autoComplete: 'off',
                 spellCheck: false,
               }),
-            )
-          : null,
-        showCc
-          ? h(
-              'div',
-              { key: 'cc', className: 'aqp-field' },
-              h('label', { htmlFor: 'aqp-cc' }, t('compose.cc')),
-              h('input', {
-                id: 'aqp-cc',
-                className: 'aqp-input aqp-grow',
-                value: cc,
-                onChange: (event) => setCc(event.currentTarget.value),
-                autoComplete: 'off',
-                spellCheck: false,
-              }),
-            )
-          : null,
-        showCc
-          ? h(
-              'div',
-              { key: 'bcc', className: 'aqp-field' },
-              h('label', { htmlFor: 'aqp-bcc' }, t('compose.bcc')),
-              h('input', {
-                id: 'aqp-bcc',
-                className: 'aqp-input aqp-grow',
-                value: bcc,
-                onChange: (event) => setBcc(event.currentTarget.value),
-                autoComplete: 'off',
-                spellCheck: false,
-              }),
-            )
-          : null,
-        isNew
-          ? h(
-              'div',
-              { key: 'subject', className: 'aqp-field' },
-              h('label', { htmlFor: 'aqp-subject' }, t('compose.subject')),
-              h('input', {
-                id: 'aqp-subject',
-                className: 'aqp-input aqp-grow',
-                value: subject,
-                onChange: (event) => setSubject(event.currentTarget.value),
-              }),
-            )
-          : null,
-        isReply
-          ? h(
-              'div',
-              { key: 'replyAll', className: 'aqp-field' },
-              h('label', { htmlFor: 'aqp-replyall' }, ' '),
-              h(
-                'label',
-                { className: 'aqp-inline', style: { fontSize: 13 } },
-                h('input', {
-                  id: 'aqp-replyall',
-                  type: 'checkbox',
-                  checked: replyAll,
-                  onChange: (event) => setReplyAll(event.currentTarget.checked),
-                }),
-                t('compose.replyAll'),
-              ),
-            )
-          : null,
-        isForward
-          ? h(
-              'div',
-              { key: 'include', className: 'aqp-field' },
-              h('label', { htmlFor: 'aqp-include' }, ' '),
-              h(
-                'label',
-                { className: 'aqp-inline', style: { fontSize: 13 } },
-                h('input', {
-                  id: 'aqp-include',
-                  type: 'checkbox',
-                  checked: includeAttachments,
-                  onChange: (event) => setIncludeAttachments(event.currentTarget.checked),
-                }),
-                t('compose.includeAttachments'),
-              ),
-            )
-          : null,
-        h(
-          'div',
-          { key: 'body', className: 'aqp-field', style: { alignItems: 'flex-start' } },
-          h('label', { htmlFor: 'aqp-body' }, t('compose.body')),
-          h('textarea', {
-            id: 'aqp-body',
-            className: 'aqp-textarea aqp-grow',
-            value: body,
-            onChange: (event) => setBody(event.currentTarget.value),
-          }),
-        ),
-        h(
-          'div',
-          { key: 'format', className: 'aqp-field' },
-          h('label', { htmlFor: 'aqp-format' }, t('compose.format')),
-          h(
-            'select',
-            {
-              id: 'aqp-format',
-              className: 'aqp-select',
-              value: format,
-              onChange: (event) => setFormat(event.currentTarget.value),
-            },
-            formats.map((value) => h('option', { key: value, value }, t(`compose.format.${value.toLowerCase()}`))),
-          ),
         ),
       ]
 
-      return h(
-        'div',
-        { className: 'aqp-compose' },
-        h('h2', { className: 'aqp-cardTitle', style: { margin: 0 } }, title),
-        fields.filter(Boolean),
-        h(
-          'div',
-          { className: 'aqp-inline' },
-          h(ToolbarButton, { onClick: () => setShowCc((value) => !value) }, t('compose.cc')),
-          h(ToolbarButton, { onClick: () => fileInput.current?.click(), disabled: uploading }, uploading ? h(Spinner) : null, t('action.addAttachment')),
-          h('input', {
-            ref: fileInput,
-            type: 'file',
-            multiple: true,
-            style: { display: 'none' },
-            onChange: async (event) => {
-              const files = Array.from(event.currentTarget.files ?? [])
-              event.currentTarget.value = ''
-              if (files.length === 0) return
-              setUploading(true)
-              setError(null)
-              for (const file of files) {
-                try {
-                  const record = await onUpload(file)
-                  if (record !== undefined) setUploads((current) => [...current, record])
-                } catch (uploadError) {
-                  setError(messageOf(uploadError, t))
-                }
-              }
-              setUploading(false)
+      if (showCc) {
+        rows.push(
+          h(
+            ComposeRow,
+            {
+              key: 'cc',
+              label: t('compose.cc'),
+              htmlFor: 'aqp-cc',
+              tools: [
+                h(
+                  'button',
+                  {
+                    key: 'hide',
+                    type: 'button',
+                    className: 'aqp-composeMini',
+                    'aria-label': t('action.remove'),
+                    title: t('action.remove'),
+                    onClick: () => {
+                      setShowCc(false)
+                      setCc('')
+                    },
+                  },
+                  '\u00d7',
+                ),
+              ],
             },
-          }),
+            h('input', {
+              id: 'aqp-cc',
+              className: 'aqp-composeInput',
+              value: cc,
+              onChange: (event) => setCc(event.currentTarget.value),
+              placeholder: t('compose.addressHint'),
+              autoComplete: 'off',
+              spellCheck: false,
+            }),
+          ),
+        )
+      }
+
+      if (showBcc) {
+        rows.push(
+          h(
+            ComposeRow,
+            {
+              key: 'bcc',
+              label: t('compose.bcc'),
+              htmlFor: 'aqp-bcc',
+              tools: [
+                h(
+                  'button',
+                  {
+                    key: 'hide',
+                    type: 'button',
+                    className: 'aqp-composeMini',
+                    'aria-label': t('action.remove'),
+                    title: t('action.remove'),
+                    onClick: () => {
+                      setShowBcc(false)
+                      setBcc('')
+                    },
+                  },
+                  '\u00d7',
+                ),
+              ],
+            },
+            h('input', {
+              id: 'aqp-bcc',
+              className: 'aqp-composeInput',
+              value: bcc,
+              onChange: (event) => setBcc(event.currentTarget.value),
+              placeholder: t('compose.addressHint'),
+              autoComplete: 'off',
+              spellCheck: false,
+            }),
+          ),
+        )
+      }
+
+      // The sending account is fixed: the CLI sends as whoever is signed in.
+      rows.push(
+        h(
+          ComposeRow,
+          { key: 'from', label: t('compose.from') },
+          h(
+            'span',
+            { className: 'aqp-composeValue aqp-composeMuted', title: typeof account?.email === 'string' ? account.email : '' },
+            typeof account?.email === 'string' && account.email.length > 0 ? account.email : t('compose.accountUnknown'),
+          ),
         ),
-        uploads.length > 0
-          ? h(
+      )
+
+      // Only a brand new message has an editable subject: reply and forward
+      // both let the CLI derive it from the original, so showing an input there
+      // would promise an edit that never reaches the wire.
+      rows.push(
+        h(
+          ComposeRow,
+          {
+            key: 'subject',
+            label: t('compose.subject'),
+            htmlFor: isNew ? 'aqp-subject' : undefined,
+            tools: isNew
+              ? undefined
+              : [h('span', { key: 'auto', className: 'aqp-composeHint', title: t('compose.derivedHintTitle') }, t('compose.subjectAuto'))],
+          },
+          isNew
+            ? h('input', {
+                id: 'aqp-subject',
+                className: 'aqp-composeInput',
+                value: subject,
+                onChange: (event) => setSubject(event.currentTarget.value),
+                autoComplete: 'off',
+                spellCheck: false,
+              })
+            : h('span', { className: 'aqp-composeValue', title: typeof message?.subject === 'string' ? message.subject : '' }, message?.subject || t('list.noSubject')),
+        ),
+      )
+
+      const uploadList =
+        uploads.length === 0
+          ? null
+          : h(
               'div',
-              { key: 'uploads' },
+              { className: 'aqp-composeUploads' },
               uploads.map((entry) =>
                 h(
                   'span',
@@ -1349,26 +1533,142 @@ window.__ModuleLoader__.load({
                     'button',
                     {
                       type: 'button',
-                      className: 'aqp-btn',
-                      style: { padding: '1px 6px' },
+                      className: 'aqp-composeChipX',
+                      'aria-label': t('action.remove'),
+                      title: t('action.remove'),
                       onClick: async () => {
                         await onDiscardUpload(entry.id)
                         setUploads((current) => current.filter((item) => item.id !== entry.id))
                       },
                     },
-                    t('action.remove'),
+                    '\u00d7',
                   ),
                 ),
               ),
             )
+
+      const footer = h(
+        'div',
+        { className: 'aqp-composeFoot' },
+        h(
+          'button',
+          { type: 'button', className: 'aqp-composeTool', onClick: () => fileInput.current?.click(), disabled: uploading },
+          h(PaperclipIcon, null),
+          uploading ? h(Spinner) : null,
+          uploading ? t('state.uploading') : t('action.addAttachment'),
+        ),
+        h(
+          'label',
+          { className: 'aqp-composeTool' },
+          h('span', { className: 'aqp-sr' }, t('compose.format')),
+          h(
+            'select',
+            {
+              className: 'aqp-composeSelect',
+              value: format,
+              onChange: (event) => setFormat(event.currentTarget.value),
+              'aria-label': t('compose.format'),
+            },
+            formats.map((value) => h('option', { key: value, value }, t(`compose.format.${value.toLowerCase()}`))),
+          ),
+          h('span', { className: 'aqp-composeChevron', 'aria-hidden': 'true' }, '\u25be'),
+        ),
+        h('span', { className: 'aqp-composeSpacer' }),
+        isReply
+          ? h(
+              'label',
+              { className: 'aqp-composeToggle' },
+              h('input', {
+                type: 'checkbox',
+                checked: replyAll,
+                onChange: (event) => setReplyAll(event.currentTarget.checked),
+              }),
+              t('compose.replyAll'),
+            )
           : null,
-        error !== null ? h('p', { className: 'aqp-notice aqp-error', role: 'alert' }, error) : null,
+        isForward
+          ? h(
+              'label',
+              { className: 'aqp-composeToggle' },
+              h('input', {
+                type: 'checkbox',
+                checked: includeAttachments,
+                onChange: (event) => setIncludeAttachments(event.currentTarget.checked),
+              }),
+              t('compose.includeAttachments'),
+            )
+          : null,
+        h('input', {
+          ref: fileInput,
+          type: 'file',
+          multiple: true,
+          style: { display: 'none' },
+          onChange: async (event) => {
+            const files = Array.from(event.currentTarget.files ?? [])
+            event.currentTarget.value = ''
+            if (files.length === 0) return
+            setUploading(true)
+            setError(null)
+            for (const file of files) {
+              try {
+                const record = await onUpload(file)
+                if (record !== undefined) setUploads((current) => [...current, record])
+              } catch (uploadError) {
+                setError(messageOf(uploadError, t))
+              }
+            }
+            setUploading(false)
+          },
+        }),
+      )
+
+      const onKeyDown = (event) => {
+        if (event.key !== 'Escape') return
+        // Escape belongs to the sheet: without stopping it here the narrow root
+        // would drop the form without discarding its staged uploads.
+        event.stopPropagation()
+        if (staging) return
+        void cancel()
+      }
+
+      const pending = busy === true || staging || uploading
+
+      return h(
+        'div',
+        { className: 'aqp-compose', role: 'dialog', 'aria-labelledby': 'aqp-compose-title', onKeyDown },
         h(
           'div',
-          { key: 'actions', className: 'aqp-inline' },
-          h('button', { type: 'button', className: 'aqp-btn aqp-btnPrimary', onClick: submit, disabled: busy }, busy ? h(Spinner) : null, t('compose.send')),
-          h(ToolbarButton, { onClick: cancel }, t('action.cancel')),
+          { className: 'aqp-composeHead' },
+          h(
+            'button',
+            { type: 'button', className: 'aqp-composeCancel', onClick: () => void cancel(), disabled: staging },
+            t('action.cancel'),
+          ),
+          h('h2', { className: 'aqp-composeTitle', id: 'aqp-compose-title' }, title),
+          h(
+            'button',
+            { type: 'button', className: 'aqp-composeSend', onClick: submit, disabled: pending },
+            pending ? h(Spinner) : null,
+            t('compose.send'),
+          ),
         ),
+        h('div', { className: 'aqp-composeFields' }, rows),
+        h(
+          'div',
+          { className: 'aqp-composeBody' },
+          h('textarea', {
+            ref: bodyInput,
+            className: 'aqp-composeTextarea',
+            value: body,
+            onChange: (event) => setBody(event.currentTarget.value),
+            placeholder: t('compose.bodyPlaceholder'),
+            'aria-label': t('compose.body'),
+            spellCheck: false,
+          }),
+        ),
+        uploadList,
+        error === null ? null : h('p', { className: 'aqp-composeError', role: 'alert' }, error),
+        footer,
       )
     }
 
@@ -1427,6 +1727,11 @@ window.__ModuleLoader__.load({
       push('cc', t('confirm.cc'), addressText(summary.cc))
       push('bcc', t('confirm.bcc'), addressText(summary.bcc))
       push('subject', t('confirm.subject'), summary.subject)
+      // A reply's recipients are derived by the CLI, so the only reply-specific
+      // fact the review can state is whether it goes to everyone.
+      if (summary.replyAll !== undefined) {
+        push('replyAll', t('confirm.replyAll'), summary.replyAll === true ? t('confirm.yes') : t('confirm.no'))
+      }
       push('body', t('confirm.bodyPreview'), summary.bodyPreview)
       if (summary.bodyLength !== undefined) {
         rows.push(
@@ -1934,12 +2239,12 @@ window.__ModuleLoader__.load({
       )
 
       useEffect(() => {
-        if (gate === 'ready' && settingsOpen && account === null) {
-          apiRequest('/account')
-            .then(setAccount)
-            .catch(() => setAccount(null))
-        }
-      }, [account, gate, settingsOpen])
+        if (gate !== 'ready' || account !== null) return
+        if (!settingsOpen && composer === null) return
+        apiRequest('/account')
+          .then(setAccount)
+          .catch(() => setAccount(null))
+      }, [account, composer, gate, settingsOpen])
 
       const uploadFile = useCallback(
         async (file) => {
@@ -2004,14 +2309,18 @@ window.__ModuleLoader__.load({
         if (review === null) return
         setReviewBusy(true)
         setReviewError(null)
+        // A compose review closes the sheet on success; every other write is a
+        // change to what the reader shows.
+        const composed = review.kind === 'compose'
         try {
           const json = { ...review.payload, confirmToken: review.confirmToken }
           if (review.action === 'delete-all') json.confirmString = confirmString
           const result = await apiRequest(review.path, { method: 'POST', json })
           setReview(null)
-          if (review.kind === 'compose') setComposer(null)
+          if (composed) setComposer(null)
           if (review.action === 'logout') {
             setSettingsOpen(false)
+            setAccount(null)
             setDoctor(null)
             await refreshDoctor()
             return
@@ -2025,8 +2334,14 @@ window.__ModuleLoader__.load({
           } else {
             setMessage(null)
             setSelectedId(null)
+            // The reader is empty once the write lands. On a phone that must
+            // fall back to the list, not strand the reader layer on blank space.
+            setMobileLayer((layer) => (layer === 'reader' ? 'list' : layer))
             // A write changes what the folder screen should report.
             refreshCounts()
+            // Say it now: the list reload can take a round trip, and the reader
+            // is already empty.
+            if (composed) setNotice(t('compose.sent'))
             await loadList()
           }
         } catch (error) {
@@ -2253,33 +2568,38 @@ window.__ModuleLoader__.load({
       ]
 
       const selectedItem = selectedId === null ? undefined : items.find((item) => item.id === selectedId)
-      const readerView = (isNarrow) =>
-        messageLoading
-          ? h(ReaderSkeleton, { t, item: selectedItem })
-          : messageError !== null
-            ? h(
-                'div',
-                { className: 'aqp-empty' },
-                h(
-                  'div',
-                  { className: 'aqp-stack' },
-                  h('p', null, messageError),
-                  h(ToolbarButton, { onClick: () => selectedId !== null && void openMessage(selectedId) }, t('error.retry')),
-                ),
-              )
-            : h(Reader, {
-                t,
-                data: message,
-                busy: reviewBusy,
-                downloadError,
-                narrow: isNarrow === true,
-                onReply: (target) => setComposer({ mode: 'reply', message: target }),
-                onReplyAll: (target) => setComposer({ mode: 'replyAll', message: target }),
-                onForward: (target) => setComposer({ mode: 'forward', message: target }),
-                onTrash: (target) => void trashMessage(target),
-                onDelete: (target) => void deleteMessage(target),
-                onDownload: (target, attachment) => void download(target, attachment),
-              })
+      // The reader pane. With nothing selected it points back at the list
+      // rather than showing an empty surface, which is what a finished write
+      // (send, reply, trash) falls back to.
+      const readerView = (isNarrow) => {
+        if (selectedId === null) return h('div', { className: 'aqp-empty', role: 'status' }, t('state.empty.reader'))
+        if (messageLoading) return h(ReaderSkeleton, { t, item: selectedItem })
+        if (messageError !== null) {
+          return h(
+            'div',
+            { className: 'aqp-empty' },
+            h(
+              'div',
+              { className: 'aqp-stack' },
+              h('p', null, messageError),
+              h(ToolbarButton, { onClick: () => void openMessage(selectedId) }, t('error.retry')),
+            ),
+          )
+        }
+        return h(Reader, {
+          t,
+          data: message,
+          busy: reviewBusy,
+          downloadError,
+          narrow: isNarrow === true,
+          onReply: (target) => setComposer({ mode: 'reply', message: target }),
+          onReplyAll: (target) => setComposer({ mode: 'replyAll', message: target }),
+          onForward: (target) => setComposer({ mode: 'forward', message: target }),
+          onTrash: (target) => void trashMessage(target),
+          onDelete: (target) => void deleteMessage(target),
+          onDownload: (target, attachment) => void download(target, attachment),
+        })
+      }
 
       const composerEl =
         composer === null
@@ -2288,6 +2608,7 @@ window.__ModuleLoader__.load({
               t,
               mode: composer.mode,
               message: composer.message ?? null,
+              account,
               onCancel: () => setComposer(null),
               onUpload: uploadFile,
               onDiscardUpload: discardUpload,
@@ -2425,7 +2746,12 @@ window.__ModuleLoader__.load({
         body.push(
           h(
             'div',
-            { key: 'notice', className: 'aqp-notice', role: 'status', style: { position: 'absolute', bottom: 8, right: 8, maxWidth: 360 } },
+            {
+              key: 'notice',
+              className: 'aqp-notice',
+              role: 'status',
+              style: { position: 'absolute', bottom: 8, right: 8, maxWidth: 360, pointerEvents: 'none' },
+            },
             notice,
           ),
         )
