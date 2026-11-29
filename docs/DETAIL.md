@@ -32,6 +32,13 @@
 | 出站文本 | 错误与日志统一经 `redact()`：掩码 token、邮箱本地部分与 home 路径 |
 | 限额 | 插件侧按路由分桶限流（只读 60/min、写 20/min、上传 5/min），超限直接 429，不 spawn CLI |
 
+## 契约补充（实现时新增，均为增量字段）
+
+- `GET /doctor` 额外返回 `ui:{unreadBadge,listPollMs,unreadPollMs}` 与 `features:{globalInstall,skillInstall}`：面板据此决定是否开启未读轮询、是否显示安装按钮。关闭的安装动作不会被渲染成按钮，避免点了才 403。
+- `GET /message` 额外返回 `srcDoc`：已拼好 CSP meta 的完整文档，前端直接写进 `iframe.srcdoc`，避免在浏览器侧拼串。
+- 上传接口返回 `201 {uploads:[{id,sha256,size,displayName}]}`。
+- `attachments/cleanup` 的 ② 只接受 `{confirmToken}`：审阅时刻 `cutoff` 由宿主按令牌记录，最终删除集合始终按该 `cutoff` 重算，客户端无法影响。
+
 ## 已知限制
 
 - 仅在 Linux 上验证；Windows/macOS 未实机验证。
@@ -40,6 +47,7 @@
 - 正文只做纯文本 / Markdown，不做富文本编辑器。
 - 草稿只存在组件状态里，切换面板即丢。
 - 营销邮件的视觉还原会被有意降级（丢弃 `<style>` 是安全取舍）。
+- **外发附件的文件名会按物理名规范化**（如 `附件测试.txt` → `____.txt`）。这是物理名/展示名分层设计的直接后果：`--attachment` 只能收相对路径，其 basename 即收件人看到的文件名。展示名只用于审阅卡、下载响应头与落盘文件。若将来要保留中文发出名，需要在 `uploads/` 下以展示名建文件，并重新评估 Windows 兼容性。
 
 ## 环境要求
 

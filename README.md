@@ -80,8 +80,16 @@ All keys are optional; defaults shown.
 
 ```bash
 pnpm install
-node test/run.mjs     # 60 checks: digests, exit codes, sanitizing, file names, routes
+node test/run.mjs     # 62 checks: digests, exit codes, sanitizing, file names, routes
 ```
+
+Verified against a live mailbox: `--version`/`auth status`/`+me`/`+list`/`+read` normalization, the
+`202 → 409 (tampered) → 200 → 409 (replayed)` send cycle with an attachment, `+trash` then `+delete`,
+and the three authentication assertions on the running server (401 without a cookie, 403 for an
+untrusted `Host`, 403 for a forged `Origin`).
+
+Host code is loaded at activation, so a source change needs a `dsh web` restart; the profile uses
+`link:` and therefore picks up the new files on the next boot.
 
 ## License
 
