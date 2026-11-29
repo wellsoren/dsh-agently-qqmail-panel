@@ -523,7 +523,7 @@ window.__ModuleLoader__.load({
     // Shared between the sidebar icon and the panel: the icon must show an
     // unread dot even when the panel has never been opened.
     function createMailSignals() {
-      let snapshot = { pending: 0, watchState: undefined, version: 0, batch: [] }
+      let snapshot = { unreadInbox: null, watchState: undefined, version: 0, batch: [] }
       const listeners = new Set()
       const emit = () => {
         for (const listener of listeners) listener(snapshot)
@@ -539,20 +539,49 @@ window.__ModuleLoader__.load({
           snapshot = { ...snapshot, watchState: state }
           emit()
         },
-        push(events) {
-          if (!Array.isArray(events) || events.length === 0) return
-          snapshot = { ...snapshot, pending: snapshot.pending + events.length, version: snapshot.version + 1, batch: events }
+        /** Authoritative value from the Host. */
+        setUnread(value) {
+          if (!Number.isFinite(value) || value < 0) return
+          const unreadInbox = Math.floor(value)
+          if (snapshot.unreadInbox === unreadInbox) return
+          snapshot = { ...snapshot, unreadInbox }
           emit()
         },
-        clearPending() {
-          if (snapshot.pending === 0) return
-          snapshot = { ...snapshot, pending: 0 }
+        /** Optimistic adjust for arrivals and for messages just read. */
+        bumpUnread(delta) {
+          if (!Number.isFinite(delta) || delta === 0) return
+          const base = snapshot.unreadInbox ?? 0
+          const unreadInbox = Math.max(0, base + delta)
+          if (snapshot.unreadInbox === unreadInbox) return
+          snapshot = { ...snapshot, unreadInbox }
+          emit()
+        },
+        push(events) {
+          if (!Array.isArray(events) || events.length === 0) return
+          const base = snapshot.unreadInbox ?? 0
+          snapshot = {
+            ...snapshot,
+            unreadInbox: base + events.length,
+            version: snapshot.version + 1,
+            batch: events,
+          }
           emit()
         },
       }
     }
 
     const mailSignals = createMailSignals()
+
+    /** Re-read the authoritative inbox unread count for the sidebar dot. */
+    async function refreshUnreadSignal() {
+      try {
+        const payload = await apiRequest('/counts?only=inbox')
+        const unread = payload?.folders?.inbox?.unread
+        if (typeof unread === 'number') mailSignals.setUnread(unread)
+      } catch {
+        // A Host without the route, or a transient failure: keep the old value.
+      }
+    }
     /** Fixed cadence for the local event poll; it never spawns a CLI process. */
     const EVENT_POLL_MS = 3000
     /** Set once in apply so the icon can localize without slot props. */
@@ -571,7 +600,7 @@ window.__ModuleLoader__.load({
 
     function MailIcon({ size = 18, active }) {
       const signals = useMailSignals()
-      const unread = signals.pending > 0
+      const unread = typeof signals.unreadInbox === 'number' && signals.unreadInbox > 0
       return h(
         'span',
         { style: { position: 'relative', display: 'inline-flex' } },
@@ -1568,6 +1597,7 @@ window.__ModuleLoader__.load({
       const [scope, setScope] = useState('SEARCH_IN_ALL')
       const [unreadOnly, setUnreadOnly] = useState(false)
       const abortRef = useRef(null)
+      const itemsRef = useRef([])
       const rootRef = useRef(null)
       const signals = useMailSignals()
       const seenVersion = useRef(undefined)
@@ -1581,6 +1611,8 @@ window.__ModuleLoader__.load({
       const [counts, setCounts] = useState(null)
       const [countsLoading, setCountsLoading] = useState(false)
       const [countsError, setCountsError] = useState(null)
+
+      itemsRef.current = items
 
       const depth = composer !== null ? 3 : mobileLayer === 'reader' ? 2 : mobileLayer === 'list' ? 1 : 0
 
@@ -1722,6 +1754,7 @@ window.__ModuleLoader__.load({
         try {
           const payload = await apiRequest(force ? '/counts?refresh=1' : '/counts')
           setCounts(payload.folders ?? {})
+          if (typeof payload.folders?.inbox?.unread === 'number') mailSignals.setUnread(payload.folders.inbox.unread)
         } catch (error) {
           // A Host from before this route existed simply has no counts; that is
           // not an error worth a banner, only a missing number.
@@ -1778,14 +1811,6 @@ window.__ModuleLoader__.load({
         if (!narrow || mobileLayer !== 'folders') scheduleListRefresh()
       }, [mobileLayer, narrow, scheduleListRefresh, signals, t])
 
-      // Reading the inbox acknowledges the dot.
-      useEffect(() => {
-        if (gate !== 'ready' || folder !== 'inbox') return
-        if (narrow && mobileLayer === 'folders') return
-        if (signals.pending === 0) return
-        mailSignals.clearPending()
-      }, [folder, gate, mobileLayer, narrow, signals.pending])
-
       // Returning to the folder screen re-reads unread counts, bypassing the
       // Host cache, but only when new mail actually arrived.
       useEffect(() => {
@@ -1799,6 +1824,8 @@ window.__ModuleLoader__.load({
       const refreshCounts = useCallback(() => {
         countsAttempted.current = false
         setCounts(null)
+        // One cheap inbox-only read keeps the sidebar dot honest after a write.
+        void refreshUnreadSignal()
       }, [])
 
       // 300ms debounce; a short query is not searched at all.
@@ -1833,9 +1860,21 @@ window.__ModuleLoader__.load({
           setMessageLoading(true)
           setMessageError(null)
           setDownloadError(null)
+          const wasUnread = itemsRef.current.some((item) => item.id === id && item.isRead !== true)
           try {
             const payload = await apiRequest(`/message?id=${encodeURIComponent(id)}`)
             setMessage(payload)
+            if (wasUnread) {
+              // `+read` marks it read on the server, so mirror that locally
+              // instead of spending another call on it.
+              mailSignals.bumpUnread(-1)
+              setItems((current) => current.map((item) => (item.id === id ? { ...item, isRead: true } : item)))
+              setCounts((current) =>
+                current === null || current === undefined
+                  ? current
+                  : { ...current, inbox: { ...current.inbox, unread: Math.max(0, (current.inbox?.unread ?? 1) - 1) } },
+              )
+            }
           } catch (error) {
             setMessageError(messageOf(error, t))
           } finally {
@@ -2370,6 +2409,13 @@ window.__ModuleLoader__.load({
           let cancelled = false
           let timer
           let seq = 0
+          // The dot must reflect unread mail that existed before this page load,
+          // not only mail that arrives while the page is open.
+          void refreshUnreadSignal()
+          const onVisibility = () => {
+            if (document.visibilityState === 'visible') void refreshUnreadSignal()
+          }
+          document.addEventListener?.('visibilitychange', onVisibility)
           const tick = async () => {
             if (cancelled) return
             if (document.visibilityState === 'visible') {
@@ -2393,6 +2439,7 @@ window.__ModuleLoader__.load({
           return () => {
             cancelled = true
             clearTimeout(timer)
+            document.removeEventListener?.('visibilitychange', onVisibility)
           }
         }, `${NS}: new-mail polling`)
 
