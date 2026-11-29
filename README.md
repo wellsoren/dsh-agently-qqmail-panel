@@ -64,7 +64,7 @@ All keys are optional; defaults shown.
 | `maxRequestBytes` | `2097152` | Business body cap for non-upload routes. |
 | `listPollMs` | `120000` | List refresh interval. |
 | `doctorCacheMs` | `30000` | `/doctor` cache; invalidated on sign-in, sign-out and install. |
-| `countsCacheMs` | `600000` | Unread-badge cache. One `+list` call per folder fills it. |
+| `countsCacheMs` | `600000` | Unread cache for the folder badges and the sidebar dot. One `+list` call per folder; `?only=inbox` needs just one. |
 | `unreadCounts` | `true` | Show unread badges on the phone folder screen. |
 | `watch` | `true` | Keep the new-mail stream alive while the plugin is active. |
 | `watchBufferSize` | `50` | Events retained for a panel that opens later. |
@@ -79,7 +79,7 @@ All keys are optional; defaults shown.
 - Verified on Linux only; Windows and macOS are untested.
 - Polling only — no real-time push.
 - The watch stream dies with sleep, network loss, or an expired grant. The settings card reports the watcher state, and it stops retrying after `watchReconnectMax` instead of looping.
-- The unread dot covers arrivals while the plugin runs; unread mail that predates activation is not backfilled.
+- The unread dot reflects the real inbox unread count: seeded from the Host when the page loads, adjusted as mail arrives or is read, and re-read after a write and when the tab regains focus.
 - Automated reactions — auto-reply, auto-download, keyword rules — are deliberately out of scope: a mail-triggered action would bypass the review step, and anyone who can send you mail would control the trigger. Use the `agently-mail` skill from an Agent, or a scheduled task.
 - Unread badges are bounded: the CLI has no count endpoint, so each folder is counted from one page of at most 50 unread messages and shows `50+` beyond that. A folder with nothing unread shows no badge.
 - No restore from trash (the CLI has no such subcommand).
