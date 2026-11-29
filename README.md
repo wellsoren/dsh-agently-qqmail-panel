@@ -1,130 +1,122 @@
+[English](README.en.md) | **简体中文**
+
 # dsh-agently-qqmail-panel
 
-Agent Mail panel for [DeepSeek Harness](https://github.com/deepseek-ai): a self-contained mailbox in the sidebar, backed by [`@tencent-qqmail/agently-cli`](https://www.npmjs.com/package/@tencent-qqmail/agently-cli).
+面向 [DeepSeek Harness](https://github.com/deepseek-ai) 的 Agent Mail 面板：侧边栏中的自包含邮箱，能力由 [`@tencent-qqmail/agently-cli`](https://www.npmjs.com/package/@tencent-qqmail/agently-cli) 提供。
 
-The Host half is the only trust boundary — authentication, validation, sanitizing, confirmation tokens and every write to disk happen there. The browser half only renders and collects form input.
+Host 端是唯一的信任边界 —— 鉴权、参数校验、清洗、确认令牌以及每一次落盘都发生在那里；浏览器端只负责渲染与收集表单输入。
 
-## Features
+## 功能
 
-- Sign in once through the Agently CLI's OAuth device flow; the panel never stores or forwards a token.
-- Browse `inbox / sent / trash / spam`, read a message, search with three scopes, filter for unread.
-- Write, reply, reply-all, forward, move to trash, delete permanently, empty the trash.
-- Attach files by upload; download attachments through a verified filesystem path.
-- English and Chinese dictionaries; theme colors inherited from the host.
-- New-mail push: one `message +watch` stream stays alive in the Host, the panel polls a local buffer, and the sidebar icon shows an unread dot. Only `{dir, message_id, occurred_at}` crosses that channel — never a body.
-- A phone layout: below 768px of panel width the three columns become three screens — folders with unread badges, then the list, then the message — each with a back control.
+- 通过 Agently CLI 的 OAuth 设备流登录一次；面板从不保存或转发令牌。
+- 浏览 `收件箱 / 已发送 / 回收站 / 垃圾邮件`，阅读邮件，支持三种搜索范围，筛选未读。
+- 写信、回复、全部回复、转发、移入回收站、永久删除、清空回收站。
+- 以文件上传方式添加附件；下载附件走一条经过校验的文件系统路径。
+- 中英文词典；主题色继承宿主。
+- 新邮件推送：Host 内常驻一条 `message +watch` 流，面板轮询本地缓冲，侧边栏图标显示未读点。这条通道只传 `{dir, message_id, occurred_at}`，从不传正文。
+- 手机布局：面板宽度低于 768px 时，三栏变成三级页面 —— 带未读角标的文件夹、邮件列表、邮件详情，每级都有返回控件。
+- 写信/回复是一张「邮件纸」：顶栏（取消、居中标题、发送）、逐行分隔的头部字段、占满剩余空间的无边框正文，以及底部工具条（附件、正文格式、模式开关）。
 
-## Latency
+## 延迟
 
-One CLI call is one process plus one HTTPS round trip: the process costs about 90 ms, the round
-trip **1.5–3 s** (measured; it varies with the network, not with the panel). So the panel is built
-around not paying that more than once:
+一次 CLI 调用就是一个进程加一次 HTTPS 往返：进程约 90 ms，往返 **1.5–3 s**（实测值，随网络变化，与面板无关）。所以整个面板都围绕「不要重复支付这笔开销」来设计：
 
-| Step | Before | Now |
+| 步骤 | 优化前 | 优化后 |
 |---|---|---|
-| Open the panel | ~1.7 s | **~1 ms** (the first page is warmed at page load) |
-| Switch to another folder | 1.5–2.7 s | **0–1 ms** (other folders are warmed in the background) |
-| Revisit a folder | 1.5–2.7 s | **0 ms** (60 s page cache) |
-| `/doctor` | ~180 ms | **~90 ms** (two local probes run together, version cached) |
+| 打开面板 | ~1.7 s | **~1 ms**（页面加载时就预热了第一页） |
+| 切换到其他文件夹 | 1.5–2.7 s | **0–1 ms**（其余文件夹在后台预热） |
+| 再次访问同一文件夹 | 1.5–2.7 s | **0 ms**（60 s 页面缓存） |
+| `/doctor` | ~180 ms | **~90 ms**（两个本地探针并行，版本串缓存） |
 
-While a page is genuinely cold the list shows placeholder rows instead of a blank pane, and opening
-a message shows its subject and sender from the list at once.
+页面确实处于冷启动时，列表显示占位行而不是空白面板；打开邮件时会立刻用列表里的主题与发件人占位。
 
-## Review before execute
+## 先审阅，后执行
 
-Every action with a side effect is two-phase:
+所有带副作用的动作都是两阶段：
 
-1. **Preview.** The Host validates parameters and computes a digest, then answers
-   `202 {status:'pending', summary, confirmToken, expiresIn}` — **without running any command that could change anything**.
-2. **Confirm.** The same request carries the token. The Host checks it (present, unexpired, unused, digest matching) and burns it, then executes.
+1. **预检。** Host 校验参数并计算摘要，返回 `202 {status:'pending', summary, confirmToken, expiresIn}` —— **不会执行任何可能改变结果的命令**。
+2. **确认。** 同一请求带上令牌。Host 校验令牌（存在、未过期、未使用、摘要一致）并销毁它，然后执行。
 
-The digest covers every executable field: recipients, cc, bcc, subject, body SHA-256, body format, attachment hashes, `replyAll`, `includeAttachments`, the `DELETE ALL` phrase, and the cleanup cutoff. What the review card showed is what runs; any difference is a `409` and a fresh review.
+摘要覆盖每一个可执行字段：收件人、抄送、密送、主题、正文 SHA-256、正文格式、附件哈希、`replyAll`、`includeAttachments`、`DELETE ALL` 短语以及清理截止时间。审阅卡展示了什么，执行的就是什么；任何差异都会得到 `409`，需要重新审阅。
 
-A token is **not** proof that a human is present — an Agent running as the same uid holds the same credentials. It stops misclicks and content swaps.
+令牌**不能**证明操作者是人 —— 以同一 uid 运行的 Agent 持有同样的凭据。它防的是误点与内容调包。
 
-## Security model
+## 安全模型
 
-| Area | Handling |
+| 方面 | 处理方式 |
 |---|---|
-| Callers | Routes live under the `/api` prefix, after the host's Host/Origin fence and authentication. Non-owner peers get `403`; unauthenticated clients get `401`. |
-| Mail HTML | `sanitize-html` allowlist: `<script>`, `<style>`, `on*`, `style=`, `<base>`, `<meta http-equiv="refresh">`, `<svg>`, `<form>` and friends are dropped; `<a>` is rewritten to a non-clickable `<span>`. |
-| Rendering | `iframe sandbox=""` (no scripts, no forms) with a CSP `meta` at the top of the `srcdoc`; remote images never load, and each `<img>` becomes a placeholder carrying its alt text. |
-| Attachments | Each download lands in a fresh empty subdirectory; the Host checks `lstat`, `realpath` and the parent directory before returning any bytes. A suspicious product is renamed into `quarantine/`, never deleted in place. |
-| Egress text | Every error and log line goes through `redact()`: tokens, mailbox local parts and home paths are masked. |
-| Quotas | Per-route buckets (reads 60/min, writes 20/min, uploads 5/min and 2 concurrent) answer `429` **without spawning the CLI**. |
+| 调用方 | 路由挂在 `/api` 前缀下，先过宿主的 Host/Origin 围栏与鉴权。非属主对端得到 `403`，未鉴权客户端得到 `401`。 |
+| 邮件 HTML | `sanitize-html` 白名单：`<script>`、`<style>`、`on*`、`style=`、`<base>`、`<meta http-equiv="refresh">`、`<svg>`、`<form>` 等一律丢弃；`<a>` 被重写为不可点击的 `<span>`。 |
+| 渲染 | `iframe sandbox=""`（禁脚本、禁表单），`srcdoc` 首部带一条 CSP `meta`；远程图片永不加载，每个 `<img>` 变成携带原 `alt` 文本的占位块。 |
+| 附件 | 每次下载落在一个全新的空子目录；返回任何字节前，Host 都会检查 `lstat`、`realpath` 与父目录。可疑产物会被改名移入 `quarantine/`，绝不在原地删除。 |
+| 外发文本 | 所有错误与日志都经过 `redact()`：令牌、邮箱本地部分与家目录路径会被遮蔽。 |
+| 配额 | 按路由分桶（读 60/分钟，写 20/分钟，上传 5/分钟且并发 2），超限直接返回 `429`，**不会启动 CLI**。 |
 
-## Requirements
+## 环境要求
 
-- DeepSeek Harness `0.2.2-rc.5` (`engines.dsh` pins `>=0.2.2-rc.5 <0.3.0`).
-- `@tencent-qqmail/agently-cli` `1.0.18` — installed with the plugin by default; a global install works too, or point `cliPath` at one.
+- DeepSeek Harness `0.2.2-rc.5`（`engines.dsh` 固定 `>=0.2.2-rc.5 <0.3.0`）。
+- `@tencent-qqmail/agently-cli` `1.0.18` —— 默认随插件一起安装；全局安装同样可用，或用 `cliPath` 指向自备的那一份。
 
-A local `link:` install does not resolve a package's own dependencies, so run `pnpm install` in the plugin directory once; otherwise the bundled CLI lookup fails and the panel falls back to a global install or reports it missing.
+以 `link:` 方式本地安装不会解析包自身的依赖，所以要在插件目录先跑一次 `pnpm install`；否则内置 CLI 查找会失败，面板将回退到全局安装或报告缺失。
 
-## Configuration
+## 配置
 
-All keys are optional; defaults shown.
+所有键都是可选的；默认值如下。
 
-| Key | Default | Meaning |
+| 配置项 | 默认值 | 含义 |
 |---|---|---|
-| `cliPath` | `""` | Empty resolves per bundled → global. |
-| `bundledCli` | `true` | Use the copy installed with the plugin. |
-| `runtimeDir` | `<dshHome>/agently-qqmail-panel` | Working root; `0700`, `realpath`-frozen at start. |
-| `uploadsRoot` | `<runtimeDir>/uploads` | Staging root; must live under `runtimeDir`. |
-| `attachmentDir` | `<runtimeDir>/attachments` | Download target; also the download `cwd`. |
-| `attachmentQuotaBytes` | `1073741824` | Total attachment bytes, quarantine included. |
-| `uploadTtlMs` | `600000` | Staging lifetime. |
-| `attachmentRetentionDays` | `7` | Download retention. |
-| `confirmTtlMs` | `120000` | Write-action token lifetime. |
-| `authTtlMs` | `60000` | Sign-out and install token lifetime. |
-| `maxUploadBytes` | `10485760` | Per-file upload cap, lowered by the account limit. |
-| `maxRequestBytes` | `2097152` | Business body cap for non-upload routes. |
-| `listPollMs` | `120000` | List refresh interval. |
-| `listCacheMs` | `60000` | How long one folder page stays warm. A new message invalidates its folder immediately. |
-| `prefetchFolders` | `true` | Warm the other three folders in the background so switching costs nothing. |
-| `doctorCacheMs` | `30000` | `/doctor` cache; invalidated on sign-in, sign-out and install. |
-| `countsCacheMs` | `600000` | Unread cache for the folder badges and the sidebar dot. One `+list` call per folder; `?only=inbox` needs just one. |
-| `unreadCounts` | `true` | Show unread badges on the phone folder screen. |
-| `watch` | `true` | Keep the new-mail stream alive while the plugin is active. |
-| `watchBufferSize` | `50` | Events retained for a panel that opens later. |
-| `watchReconnectMax` | `6` | Restarts before the watcher reports `failed` and stops. |
-| `unreadPollMs` | `60000` | Unread poll interval. |
-| `unreadBadge` | `false` | Unread dot on the sidebar icon. |
-| `allowGlobalInstall` | `false` | Enables `POST /install-cli-global`; otherwise `403`. |
-| `allowSkillInstall` | `false` | Enables `POST /install-skill`; otherwise `403`. |
+| `cliPath` | `""` | 为空时按「内置 → 全局」解析。 |
+| `bundledCli` | `true` | 使用随插件安装的那一份 CLI。 |
+| `runtimeDir` | `<dshHome>/agently-qqmail-panel` | 工作根目录；权限 `0700`，启动时以 `realpath` 冻结。 |
+| `uploadsRoot` | `<runtimeDir>/uploads` | 暂存根目录；必须位于 `runtimeDir` 之下。 |
+| `attachmentDir` | `<runtimeDir>/attachments` | 下载落点；同时也是下载命令的 `cwd`。 |
+| `attachmentQuotaBytes` | `1073741824` | 附件总字节数，含隔离区。 |
+| `uploadTtlMs` | `600000` | 暂存文件存活时间。 |
+| `attachmentRetentionDays` | `7` | 下载文件保留天数。 |
+| `confirmTtlMs` | `120000` | 写操作令牌存活时间。 |
+| `authTtlMs` | `60000` | 登出与安装令牌存活时间。 |
+| `maxUploadBytes` | `10485760` | 单文件上传上限，会被账号限制压低。 |
+| `maxRequestBytes` | `2097152` | 非上传路由的业务请求体上限。 |
+| `listPollMs` | `120000` | 列表刷新间隔。 |
+| `listCacheMs` | `60000` | 单个文件夹页面的保温时长；新邮件会立即让所在文件夹失效。 |
+| `prefetchFolders` | `true` | 后台预热其余三个文件夹，切换时无需等待。 |
+| `doctorCacheMs` | `30000` | `/doctor` 缓存；登录、登出与安装后失效。 |
+| `countsCacheMs` | `600000` | 文件夹角标与侧边栏未读点的未读缓存。每个文件夹一次 `+list`；`?only=inbox` 只需一次。 |
+| `unreadCounts` | `true` | 在手机文件夹页显示未读角标。 |
+| `watch` | `true` | 插件激活期间保持新邮件流存活。 |
+| `watchBufferSize` | `50` | 为稍后才打开的面板保留的事件数。 |
+| `watchReconnectMax` | `6` | 监听器报告 `failed` 并停止前的重启次数。 |
+| `unreadPollMs` | `60000` | 未读数轮询间隔。 |
+| `unreadBadge` | `false` | 在侧边栏图标上显示未读点。 |
+| `allowGlobalInstall` | `false` | 开启 `POST /install-cli-global`；否则 `403`。 |
+| `allowSkillInstall` | `false` | 开启 `POST /install-skill`；否则 `403`。 |
 
-## Known limits
+## 已知限制
 
-- Verified on Linux only; Windows and macOS are untested.
-- Polling only — no real-time push.
-- The watch stream dies with sleep, network loss, or an expired grant. The settings card reports the watcher state, and it stops retrying after `watchReconnectMax` instead of looping.
-- The unread dot reflects the real inbox unread count: seeded from the Host when the page loads, adjusted as mail arrives or is read, and re-read after a write and when the tab regains focus.
-- Automated reactions — auto-reply, auto-download, keyword rules — are deliberately out of scope: a mail-triggered action would bypass the review step, and anyone who can send you mail would control the trigger. Use the `agently-mail` skill from an Agent, or a scheduled task.
-- Unread badges follow new mail: the Host drops its counts cache on every new-mail event, so a
-  re-read always answers with a fresh number, and the panel re-reads whenever its data is older
-  than a minute.
-- Unread badges are bounded: the CLI has no count endpoint, so each folder is counted from one page of at most 50 unread messages and shows `50+` beyond that. A folder with nothing unread shows no badge.
-- No restore from trash (the CLI has no such subcommand).
-- Plain text and Markdown bodies; no rich-text editor.
-- Drafts live in component state and are lost when the panel switches.
-- Marketing mail loses its visual design when `<style>` is dropped; that is a deliberate trade.
+- 仅在 Linux 上验证过；Windows 与 macOS 未测试。
+- 只有轮询，没有实时推送。
+- watch 流会因休眠、断网或授权过期而中断。设置卡片会显示监听状态；重试到 `watchReconnectMax` 次后停止，而不是无限循环。
+- 未读点反映真实的收件箱未读数：页面加载时从 Host 取种子值，新邮件到达或读信时就地调整，写操作后与标签页重新获焦时再读一次。
+- 自动响应 —— 自动回复、自动下载、关键词规则 —— 刻意不做：由邮件触发的动作会绕过审阅步骤，任何能给你发信的人都可能控制触发器。需要时请用 Agent 侧的 `agently-mail` skill，或定时任务。
+- 未读角标跟随新邮件：每次新邮件事件 Host 都会丢弃未读缓存，所以重读总能拿到新数字；面板的数据超过一分钟后也会主动重读。
+- 未读角标有上界：CLI 没有计数接口，每个文件夹按最多 50 封未读的一页来数，超出显示 `50+`；没有未读的文件夹不显示角标。
+- 不支持从回收站恢复（CLI 没有该子命令）。
+- 正文支持纯文本与 Markdown；没有富文本编辑器。
+- 草稿只存在组件状态里，切换面板即丢失。
+- 营销邮件在 `<style>` 被丢弃后会失去视觉设计 —— 这是有意的取舍。
 
-## Development
+## 开发
 
 ```bash
 pnpm install
 ```
 
-The self-test suite — 62 checks over digests, exit codes, sanitizing, file names and routes — is kept
-out of this repository and runs locally as `node test/run.mjs`.
+自测套件 —— 覆盖摘要、退出码、清洗、文件名与路由的 69 项检查 —— 不在本仓库中，本地以 `node test/run.mjs` 运行。
 
-Verified against a live mailbox: `--version`/`auth status`/`+me`/`+list`/`+read` normalization, the
-`202 → 409 (tampered) → 200 → 409 (replayed)` send cycle with an attachment, `+trash` then `+delete`,
-and the three authentication assertions on the running server (401 without a cookie, 403 for an
-untrusted `Host`, 403 for a forged `Origin`).
+已对照真实邮箱验证：`--version`/`auth status`/`+me`/`+list`/`+read` 的归一化，带附件的 `202 → 409（篡改）→ 200 → 409（重放）` 发送循环，`+trash` 后 `+delete`，以及运行中服务器上的三项鉴权断言（无 cookie 得 401、不可信 `Host` 得 403、伪造 `Origin` 得 403）。
 
-Host code is loaded at activation, so a source change needs a `dsh web` restart; the profile uses
-`link:` and therefore picks up the new files on the next boot.
+Host 代码在激活时加载，所以改源码需要重启 `dsh web`；本 profile 使用 `link:`，因此下次启动就会拾取新文件。
 
-## License
+## 许可证
 
 MIT
