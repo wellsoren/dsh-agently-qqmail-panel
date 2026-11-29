@@ -14,6 +14,22 @@ The Host half is the only trust boundary — authentication, validation, sanitiz
 - New-mail push: one `message +watch` stream stays alive in the Host, the panel polls a local buffer, and the sidebar icon shows an unread dot. Only `{dir, message_id, occurred_at}` crosses that channel — never a body.
 - A phone layout: below 768px of panel width the three columns become three screens — folders with unread badges, then the list, then the message — each with a back control.
 
+## Latency
+
+One CLI call is one process plus one HTTPS round trip: the process costs about 90 ms, the round
+trip **1.5–3 s** (measured; it varies with the network, not with the panel). So the panel is built
+around not paying that more than once:
+
+| Step | Before | Now |
+|---|---|---|
+| Open the panel | ~1.7 s | **~1 ms** (the first page is warmed at page load) |
+| Switch to another folder | 1.5–2.7 s | **0–1 ms** (other folders are warmed in the background) |
+| Revisit a folder | 1.5–2.7 s | **0 ms** (60 s page cache) |
+| `/doctor` | ~180 ms | **~90 ms** (two local probes run together, version cached) |
+
+While a page is genuinely cold the list shows placeholder rows instead of a blank pane, and opening
+a message shows its subject and sender from the list at once.
+
 ## Review before execute
 
 Every action with a side effect is two-phase:
@@ -63,6 +79,8 @@ All keys are optional; defaults shown.
 | `maxUploadBytes` | `10485760` | Per-file upload cap, lowered by the account limit. |
 | `maxRequestBytes` | `2097152` | Business body cap for non-upload routes. |
 | `listPollMs` | `120000` | List refresh interval. |
+| `listCacheMs` | `60000` | How long one folder page stays warm. A new message invalidates its folder immediately. |
+| `prefetchFolders` | `true` | Warm the other three folders in the background so switching costs nothing. |
 | `doctorCacheMs` | `30000` | `/doctor` cache; invalidated on sign-in, sign-out and install. |
 | `countsCacheMs` | `600000` | Unread cache for the folder badges and the sidebar dot. One `+list` call per folder; `?only=inbox` needs just one. |
 | `unreadCounts` | `true` | Show unread badges on the phone folder screen. |

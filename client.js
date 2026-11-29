@@ -373,6 +373,12 @@ window.__ModuleLoader__.load({
 .aqp-frame{width:100%;height:60vh;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.28));border-radius:var(--dsw-radius-sm,6px);background:#fff;color-scheme:light}
 .aqp-section{padding:8px 14px;border-top:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.2));font-size:13px}
 .aqp-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:999px;padding:2px 9px;margin:2px 4px 2px 0;font-size:12px}
+.aqp-skel{padding:11px 14px;border-bottom:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.12))}
+.aqp-skelLine{height:9px;border-radius:5px;background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.18));margin:5px 0}
+.aqp-skelBody{height:180px;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14))}
+.aqp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:no-preference){.aqp-skelLine,.aqp-skelBody{animation:aqp-pulse 1.4s ease-in-out infinite}}
+@keyframes aqp-pulse{0%,100%{opacity:.5}50%{opacity:1}}
 .aqp-empty{display:flex;align-items:center;justify-content:center;height:100%;opacity:.6;padding:24px;text-align:center}
 .aqp-overlay{position:absolute;inset:0;background:rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;padding:24px;z-index:20}
 .aqp-dialog{background:var(--dsw-alias-bg-l1,#fff);color:var(--dsw-alias-label-primary,#111);border-radius:var(--dsw-radius-lg,12px);max-width:min(620px,92vw);max-height:86vh;display:flex;flex-direction:column;box-shadow:0 18px 48px rgba(0,0,0,.28);overflow:hidden}
@@ -584,6 +590,26 @@ window.__ModuleLoader__.load({
     }
     /** Fixed cadence for the local event poll; it never spawns a CLI process. */
     const EVENT_POLL_MS = 3000
+    /**
+     * Browsing folders is one network round trip each (~1.5-3s). Warming the
+     * other three pages in the background makes every switch instant; the Host
+     * caches a page for a minute, so the cost is bounded and mostly free.
+     */
+    const PREFETCH_GAP_MS = 120_000
+    let prefetchedAt = 0
+
+    async function prefetchOtherFolders(exclude) {
+      if (Date.now() - prefetchedAt < PREFETCH_GAP_MS) return
+      prefetchedAt = Date.now()
+      for (const dir of ['inbox', 'sent', 'trash', 'spam']) {
+        if (dir === exclude) continue
+        try {
+          await apiRequest(`/list?dir=${dir}&limit=20`)
+        } catch {
+          // Prewarming is best-effort: a failure costs nothing visible.
+        }
+      }
+    }
     /** Set once in apply so the icon can localize without slot props. */
     let panelText = (key) => key
 
@@ -596,6 +622,43 @@ window.__ModuleLoader__.load({
     // ------------------------------------------------------------- components
     function Spinner() {
       return h('span', { className: 'aqp-spin', 'aria-hidden': 'true' })
+    }
+
+    /** Placeholder rows: a blank pane for two seconds reads as "stuck". */
+    function ListSkeleton({ rows = 6 }) {
+      return h(
+        'div',
+        { className: 'aqp-scroll' },
+        h('p', { className: 'aqp-sr', role: 'status' }, '…'),
+        Array.from({ length: rows }, (_, index) =>
+          h(
+            'div',
+            { key: index, className: 'aqp-skel', 'aria-hidden': 'true' },
+            h('div', { className: 'aqp-skelLine', style: { width: '42%' } }),
+            h('div', { className: 'aqp-skelLine', style: { width: '78%' } }),
+          ),
+        ),
+      )
+    }
+
+    /** The list already knows the subject and sender, so show them at once. */
+    function ReaderSkeleton({ t, item }) {
+      return h(
+        'div',
+        { className: 'aqp-reader' },
+        h(
+          'div',
+          { className: 'aqp-readerHead' },
+          h('div', { className: 'aqp-subjectBig' }, item?.subject || t('state.loading')),
+          h(
+            'div',
+            { className: 'aqp-meta' },
+            item === undefined ? '' : `${item.from?.name || item.from?.email || ''} · ${formatTime(item.createdAt)}`,
+          ),
+          h('div', { className: 'aqp-inline', style: { marginTop: 8 } }, h(Spinner), h('span', { className: 'aqp-muted' }, t('state.loading'))),
+        ),
+        h('div', { className: 'aqp-frameWrap' }, h('div', { className: 'aqp-skelBody', 'aria-hidden': 'true' })),
+      )
     }
 
     function MailIcon({ size = 18, active }) {
@@ -859,9 +922,7 @@ window.__ModuleLoader__.load({
     }
 
     function MessageList({ t, items, selectedId, onSelect, onLoadMore, hasMore, loading, emptyKey }) {
-      if (loading && items.length === 0) {
-        return h('div', { className: 'aqp-empty', role: 'status' }, h(Spinner), t('state.loading'))
-      }
+      if (loading && items.length === 0) return h(ListSkeleton, {})
       if (items.length === 0) {
         return h('div', { className: 'aqp-empty', role: 'status' }, t(emptyKey))
       }
@@ -1739,7 +1800,8 @@ window.__ModuleLoader__.load({
         if (loadedKey.current === key) return
         loadedKey.current = key
         void loadList()
-      }, [gate, folder, mobileLayer, narrow, searchMode, loadList])
+        if (doctor?.features?.prefetchFolders !== false) void prefetchOtherFolders(folder)
+      }, [doctor, gate, folder, mobileLayer, narrow, searchMode, loadList])
 
       // Entering narrow mode with a message open should show that message.
       useEffect(() => {
@@ -2181,6 +2243,7 @@ window.__ModuleLoader__.load({
             ? h(ToolbarButton, { onClick: () => void stageDeleteAll(), tone: 'danger' }, t('action.deleteAll'))
             : null,
           h('span', { className: 'aqp-grow' }),
+          listLoading && items.length > 0 ? h(Spinner, { key: 'busy' }) : null,
           h('span', { className: 'aqp-muted', style: { fontSize: 12 } }, t('list.count', { count: String(items.length) })),
         ),
       ]
@@ -2202,9 +2265,10 @@ window.__ModuleLoader__.load({
         }),
       ]
 
+      const selectedItem = selectedId === null ? undefined : items.find((item) => item.id === selectedId)
       const readerView = (isNarrow) =>
         messageLoading
-          ? h('div', { className: 'aqp-empty', role: 'status' }, h(Spinner), t('state.loading'))
+          ? h(ReaderSkeleton, { t, item: selectedItem })
           : messageError !== null
             ? h(
                 'div',
@@ -2412,6 +2476,9 @@ window.__ModuleLoader__.load({
           // The dot must reflect unread mail that existed before this page load,
           // not only mail that arrives while the page is open.
           void refreshUnreadSignal()
+          // One round trip (~1.5s) is what opening the panel otherwise waits for.
+          // Warming it here makes the first open instant; the Host caches it.
+          void apiRequest('/list?dir=inbox&limit=20').catch(() => {})
           const onVisibility = () => {
             if (document.visibilityState === 'visible') void refreshUnreadSignal()
           }

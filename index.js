@@ -57,6 +57,8 @@ export function resolveConfig(ctx, raw = {}) {
     maxUploadBytes: asPositiveInt(raw.maxUploadBytes, 10_485_760, 1024),
     maxRequestBytes: asPositiveInt(raw.maxRequestBytes, 2_097_152, 1024),
     listPollMs: asPositiveInt(raw.listPollMs, 120_000, 5000),
+    listCacheMs: asPositiveInt(raw.listCacheMs, 60_000, 0),
+    prefetchFolders: raw.prefetchFolders !== false,
     doctorCacheMs: asPositiveInt(raw.doctorCacheMs, 30_000, 0),
     countsCacheMs: asPositiveInt(raw.countsCacheMs, 600_000, 0),
     unreadCounts: raw.unreadCounts !== false && raw.folderCounts !== false,
@@ -131,6 +133,9 @@ export async function apply(ctx, rawConfig) {
   environment.dshHome = typeof ctx.dshHomePath === 'function' ? ctx.dshHomePath() : environment.dshHome
 
   const table = createRouteTable({ ctx, config, cli, files, confirm, logger, environment, watcher })
+
+  // A new message invalidates that folder's cached page immediately.
+  watcher.onEvent = (event) => table.cache.invalidateTag(`dir:${event.dir}`)
 
   for (const route of table.routes) {
     ctx.connection.fetch.register({
