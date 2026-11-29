@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Agent Mail panel",
+    "title": "QQ Agent Mail panel",
     "description": "A self-contained mailbox in the sidebar: sign in through the Agently CLI once, then browse folders, read and search mail, and write, reply or forward with review-before-execute confirmation. Message bodies are sanitized and rendered in a script-free sandbox; attachment downloads are checked against the download directory before they are returned. Editing, sending and deleting always require a review step whose digest must match what is executed.",
     "detail": "docs/DETAIL.md"
   }

@@ -188,7 +188,7 @@ window.__ModuleLoader__.load({
 
     const en = {
       'panel.brand': 'QQ Agent Mail',
-      'panel.title': 'Mail',
+      'panel.title': 'QQ Agent Mail',
       'panel.settings': 'Settings',
       'panel.account': 'Account',
       'panel.logout': 'Sign out',
