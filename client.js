@@ -11,8 +11,8 @@ window.__ModuleLoader__.load({
 
     // ------------------------------------------------------------- dictionaries
     const zh = {
-      'panel.brand': 'QQ Agent Mail',
-      'panel.title': '邮箱',
+      'panel.brand': 'QQ Agent 邮箱',
+      'panel.title': 'QQ Agent 邮箱',
       'panel.settings': '设置',
       'panel.account': '账号信息',
       'panel.logout': '登出',
