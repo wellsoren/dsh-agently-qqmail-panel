@@ -17,22 +17,6 @@ The Host half is the only trust boundary — authentication, validation, sanitiz
 - A phone layout: below 768px of panel width the three columns become three screens — folders with unread badges, then the list, then the message — each with a back control.
 - Compose and reply are a mail sheet: a header bar (cancel, centered title, send), hairline-separated header rows, a borderless body that fills the pane, and a bottom toolbar for attachments, body format and the mode switches.
 
-## Latency
-
-One CLI call is one process plus one HTTPS round trip: the process costs about 90 ms, the round
-trip **1.5–3 s** (measured; it varies with the network, not with the panel). So the panel is built
-around not paying that more than once:
-
-| Step | Before | Now |
-|---|---|---|
-| Open the panel | ~1.7 s | **~1 ms** (the first page is warmed at page load) |
-| Switch to another folder | 1.5–2.7 s | **0–1 ms** (other folders are warmed in the background) |
-| Revisit a folder | 1.5–2.7 s | **0 ms** (60 s page cache) |
-| `/doctor` | ~180 ms | **~90 ms** (two local probes run together, version cached) |
-
-While a page is genuinely cold the list shows placeholder rows instead of a blank pane, and opening
-a message shows its subject and sender from the list at once.
-
 ## Review before execute
 
 Every action with a side effect is two-phase:
