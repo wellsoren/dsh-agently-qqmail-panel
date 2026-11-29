@@ -47,6 +47,12 @@
 
 四个文件夹的数量由 `GET /counts` 提供：CLI 没有计数接口，每箱按 `--limit 50` 取一页来数，超过 50 显示 `50+`。整组结果服务端缓存 `countsCacheMs`（默认 10 分钟），任何写操作后失效；四个调用并发发出。`folderCounts: false` 时该路由返回 `{disabled:true}` 且**不 spawn 任何进程**，文件夹页也就没有数字。
 
+## 文案与本地化
+
+界面上不出现原始 OAuth scope 名。`+me` 的 `scopes` 在设置卡里映射成短语（`mail:read` → 读取邮件、`mail:send` → 发送邮件、`mail:delete` → 删除邮件、`alias:read` → 读取邮箱别名），未知 scope 只计数量、不展开；原始权限串收进「技术详情」折叠区，供排查用。配额同样改成整句（每分钟 / 每小时 / 每天发信），不再用 `/min · /h · /day` 这类缩写。
+
+文件夹页标题用 `panel.brand`（QQ Agent Mail）；侧边栏图标标签仍用 `panel.title`（邮箱 / Mail），因为导航行宽度有限，且它与其它面板名并列时更短更好读。
+
 ## 契约补充（实现时新增，均为增量字段）
 
 - `GET /doctor` 额外返回 `ui:{unreadBadge,listPollMs,unreadPollMs}` 与 `features:{globalInstall,skillInstall}`：面板据此决定是否开启未读轮询、是否显示安装按钮。关闭的安装动作不会被渲染成按钮，避免点了才 403。

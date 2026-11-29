@@ -11,12 +11,25 @@ window.__ModuleLoader__.load({
 
     // ------------------------------------------------------------- dictionaries
     const zh = {
+      'panel.brand': 'QQ Agent Mail',
       'panel.title': '邮箱',
       'panel.settings': '设置',
       'panel.account': '账号信息',
       'panel.logout': '登出',
       'panel.unread': '未读',
       'panel.close': '关闭',
+      'settings.quota': '配额',
+      'settings.quotaValue': '每分钟 {minute} 次 · 每小时 {hour} 次 · 每天发信 {send} 封',
+      'settings.permissions': '权限',
+      'settings.perm.mail:read': '读取邮件',
+      'settings.perm.mail:send': '发送邮件',
+      'settings.perm.mail:delete': '删除邮件',
+      'settings.perm.alias:read': '读取邮箱别名',
+      'settings.perm.other': '{count} 项其他权限',
+      'settings.listSeparator': '、',
+      'settings.raw': '技术详情',
+      'settings.rawScopes': '原始权限串',
+      'env.skillPresent': '已安装 agently-mail skill',
       'folder.inbox': '收件箱',
       'folder.sent': '已发送',
       'folder.trash': '回收站',
@@ -151,12 +164,25 @@ window.__ModuleLoader__.load({
     }
 
     const en = {
+      'panel.brand': 'QQ Agent Mail',
       'panel.title': 'Mail',
       'panel.settings': 'Settings',
       'panel.account': 'Account',
       'panel.logout': 'Sign out',
       'panel.unread': 'Unread',
       'panel.close': 'Close',
+      'settings.quota': 'Quota',
+      'settings.quotaValue': '{minute} per minute · {hour} per hour · {send} sends per day',
+      'settings.permissions': 'Permissions',
+      'settings.perm.mail:read': 'Read mail',
+      'settings.perm.mail:send': 'Send mail',
+      'settings.perm.mail:delete': 'Delete mail',
+      'settings.perm.alias:read': 'Read mailbox aliases',
+      'settings.perm.other': '{count} other permissions',
+      'settings.listSeparator': ', ',
+      'settings.raw': 'Technical details',
+      'settings.rawScopes': 'Raw scope string',
+      'env.skillPresent': 'agently-mail skill installed',
       'folder.inbox': 'Inbox',
       'folder.sent': 'Sent',
       'folder.trash': 'Trash',
@@ -630,6 +656,9 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /** The permissions worth naming, in the order a reader expects them. */
+    const SCOPE_ORDER = ['mail:read', 'mail:send', 'mail:delete', 'alias:read']
+
     function SettingsPopover({ t, account, skill, onClose, onLogout, onCleanup, onInstallSkill, allowSkillInstall, cleanupResult }) {
       const ref = useRef(null)
       useEffect(() => {
@@ -643,6 +672,7 @@ window.__ModuleLoader__.load({
         return () => document.removeEventListener('keydown', onKey, true)
       }, [onClose])
       const rows = []
+      const scopes = Array.isArray(account?.scopes) ? account.scopes : []
       if (account !== null && account !== undefined) {
         rows.push(h('div', { key: 'email', className: 'aqp-row' }, h('span', { className: 'aqp-rowKey' }, t('panel.account')), h('span', { className: 'aqp-rowValue' }, account.email ?? '—')))
         const limits = account.rateLimits ?? {}
@@ -650,22 +680,39 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { key: 'limits', className: 'aqp-row' },
-            h('span', { className: 'aqp-rowKey' }, '配额'),
+            h('span', { className: 'aqp-rowKey' }, t('settings.quota')),
             h(
               'span',
               { className: 'aqp-rowValue' },
-              `${limits.requests_per_minute ?? '?'}/min · ${limits.requests_per_hour ?? '?'}/h · ${limits.daily_send_quota ?? '?'}/day`,
+              t('settings.quotaValue', {
+                minute: String(limits.requests_per_minute ?? '—'),
+                hour: String(limits.requests_per_hour ?? '—'),
+                send: String(limits.daily_send_quota ?? '—'),
+              }),
             ),
           ),
         )
-        const scopes = Array.isArray(account.scopes) ? account.scopes : []
+        // Raw OAuth scope names mean nothing to a reader, so show what the
+        // credential may do in plain words and keep the raw string for support.
         if (scopes.length > 0) {
+          const rank = (scope) => {
+            const index = SCOPE_ORDER.indexOf(scope)
+            return index < 0 ? SCOPE_ORDER.length : index
+          }
+          const ordered = [...scopes].sort((left, right) => rank(left) - rank(right))
+          const known = []
+          let unknown = 0
+          for (const scope of ordered) {
+            if (SCOPE_ORDER.includes(scope)) known.push(t(`settings.perm.${scope}`))
+            else unknown += 1
+          }
+          if (unknown > 0) known.push(t('settings.perm.other', { count: String(unknown) }))
           rows.push(
             h(
               'div',
               { key: 'scopes', className: 'aqp-row' },
-              h('span', { className: 'aqp-rowKey' }, 'scopes'),
-              h('span', { className: 'aqp-rowValue' }, scopes.join(', ')),
+              h('span', { className: 'aqp-rowKey' }, t('settings.permissions')),
+              h('span', { className: 'aqp-rowValue' }, known.join(t('settings.listSeparator'))),
             ),
           )
         }
@@ -673,12 +720,20 @@ window.__ModuleLoader__.load({
       const skillLine = h(
         'p',
         { key: 'skill', className: 'aqp-muted', style: { margin: '6px 0' } },
-        `${t('env.skillMissing.hint')}${skill?.present === true ? ' ✓' : ''}`,
+        skill?.present === true ? t('env.skillPresent') : t('env.skillMissing.hint'),
       )
       return h(
         'div',
         { className: 'aqp-popover', role: 'dialog', 'aria-label': t('panel.settings'), ref },
         h('div', { className: 'aqp-stack' }, rows),
+        scopes.length > 0
+          ? h(
+              'details',
+              { key: 'raw', className: 'aqp-extras' },
+              h('summary', null, t('settings.raw')),
+              h('div', { className: 'aqp-code', style: { marginTop: 6 } }, `${t('settings.rawScopes')}: ${scopes.join(' ')}`),
+            )
+          : null,
         skillLine,
         allowSkillInstall && skill?.present !== true
           ? h(ToolbarButton, { key: 'installSkill', onClick: onInstallSkill }, t('env.skillMissing.install'))
@@ -1361,7 +1416,7 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'aqp-layerHead' },
-          h('span', { className: 'aqp-layerTitle' }, t('panel.title')),
+          h('span', { className: 'aqp-layerTitle' }, t('panel.brand')),
           h('button', { type: 'button', className: 'aqp-btn', onClick: onOpenSettings }, t('panel.settings')),
         ),
         countsError !== null && countsError !== undefined
