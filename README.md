@@ -1,0 +1,88 @@
+# dsh-agently-qqmail-panel
+
+Agent Mail panel for [DeepSeek Harness](https://github.com/deepseek-ai): a self-contained mailbox in the sidebar, backed by [`@tencent-qqmail/agently-cli`](https://www.npmjs.com/package/@tencent-qqmail/agently-cli).
+
+The Host half is the only trust boundary — authentication, validation, sanitizing, confirmation tokens and every write to disk happen there. The browser half only renders and collects form input.
+
+## Features
+
+- Sign in once through the Agently CLI's OAuth device flow; the panel never stores or forwards a token.
+- Browse `inbox / sent / trash / spam`, read a message, search with three scopes, filter for unread.
+- Write, reply, reply-all, forward, move to trash, delete permanently, empty the trash.
+- Attach files by upload; download attachments through a verified filesystem path.
+- English and Chinese dictionaries; theme colors inherited from the host.
+
+## Review before execute
+
+Every action with a side effect is two-phase:
+
+1. **Preview.** The Host validates parameters and computes a digest, then answers
+   `202 {status:'pending', summary, confirmToken, expiresIn}` — **without running any command that could change anything**.
+2. **Confirm.** The same request carries the token. The Host checks it (present, unexpired, unused, digest matching) and burns it, then executes.
+
+The digest covers every executable field: recipients, cc, bcc, subject, body SHA-256, body format, attachment hashes, `replyAll`, `includeAttachments`, the `DELETE ALL` phrase, and the cleanup cutoff. What the review card showed is what runs; any difference is a `409` and a fresh review.
+
+A token is **not** proof that a human is present — an Agent running as the same uid holds the same credentials. It stops misclicks and content swaps.
+
+## Security model
+
+| Area | Handling |
+|---|---|
+| Callers | Routes live under the `/api` prefix, after the host's Host/Origin fence and authentication. Non-owner peers get `403`; unauthenticated clients get `401`. |
+| Mail HTML | `sanitize-html` allowlist: `<script>`, `<style>`, `on*`, `style=`, `<base>`, `<meta http-equiv="refresh">`, `<svg>`, `<form>` and friends are dropped; `<a>` is rewritten to a non-clickable `<span>`. |
+| Rendering | `iframe sandbox=""` (no scripts, no forms) with a CSP `meta` at the top of the `srcdoc`; remote images never load, and each `<img>` becomes a placeholder carrying its alt text. |
+| Attachments | Each download lands in a fresh empty subdirectory; the Host checks `lstat`, `realpath` and the parent directory before returning any bytes. A suspicious product is renamed into `quarantine/`, never deleted in place. |
+| Egress text | Every error and log line goes through `redact()`: tokens, mailbox local parts and home paths are masked. |
+| Quotas | Per-route buckets (reads 60/min, writes 20/min, uploads 5/min and 2 concurrent) answer `429` **without spawning the CLI**. |
+
+## Requirements
+
+- DeepSeek Harness `0.2.2-rc.5` (`engines.dsh` pins `>=0.2.2-rc.5 <0.3.0`).
+- `@tencent-qqmail/agently-cli` `1.0.18` — installed with the plugin by default; a global install works too, or point `cliPath` at one.
+
+A local `link:` install does not resolve a package's own dependencies, so run `pnpm install` in the plugin directory once; otherwise the bundled CLI lookup fails and the panel falls back to a global install or reports it missing.
+
+## Configuration
+
+All keys are optional; defaults shown.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `cliPath` | `""` | Empty resolves per bundled → global. |
+| `bundledCli` | `true` | Use the copy installed with the plugin. |
+| `runtimeDir` | `<dshHome>/agently-qqmail-panel` | Working root; `0700`, `realpath`-frozen at start. |
+| `uploadsRoot` | `<runtimeDir>/uploads` | Staging root; must live under `runtimeDir`. |
+| `attachmentDir` | `<runtimeDir>/attachments` | Download target; also the download `cwd`. |
+| `attachmentQuotaBytes` | `1073741824` | Total attachment bytes, quarantine included. |
+| `uploadTtlMs` | `600000` | Staging lifetime. |
+| `attachmentRetentionDays` | `7` | Download retention. |
+| `confirmTtlMs` | `120000` | Write-action token lifetime. |
+| `authTtlMs` | `60000` | Sign-out and install token lifetime. |
+| `maxUploadBytes` | `10485760` | Per-file upload cap, lowered by the account limit. |
+| `maxRequestBytes` | `2097152` | Business body cap for non-upload routes. |
+| `listPollMs` | `120000` | List refresh interval. |
+| `doctorCacheMs` | `30000` | `/doctor` cache; invalidated on sign-in, sign-out and install. |
+| `unreadPollMs` | `60000` | Unread poll interval. |
+| `unreadBadge` | `false` | Unread dot on the sidebar icon. |
+| `allowGlobalInstall` | `false` | Enables `POST /install-cli-global`; otherwise `403`. |
+| `allowSkillInstall` | `false` | Enables `POST /install-skill`; otherwise `403`. |
+
+## Known limits
+
+- Verified on Linux only; Windows and macOS are untested.
+- Polling only — no real-time push.
+- No restore from trash (the CLI has no such subcommand).
+- Plain text and Markdown bodies; no rich-text editor.
+- Drafts live in component state and are lost when the panel switches.
+- Marketing mail loses its visual design when `<style>` is dropped; that is a deliberate trade.
+
+## Development
+
+```bash
+pnpm install
+node test/run.mjs     # 60 checks: digests, exit codes, sanitizing, file names, routes
+```
+
+## License
+
+MIT

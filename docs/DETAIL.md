@@ -1,0 +1,49 @@
+# Agent Mail 面板
+
+侧边栏里的自包含邮箱面板。宿主进程唯一持有可信边界：鉴权、校验、清洗、令牌与实际落盘全部发生在 Host 半边；浏览器半边只做展示与表单。
+
+## 使用
+
+1. 点击侧边栏「邮箱」图标。
+2. 首次使用在环境自检卡上点「去登录」，按提示完成一次 OAuth device flow。
+3. 之后即可浏览 `inbox / sent / trash / spam`、读信、搜索、写信、回复、转发、删除与清理附件。
+
+登录凭据由 `agently-cli` 托管，插件不存储、不转发任何 token。
+
+## 「先审阅、后执行」的两段式
+
+所有会产生副作用或消耗配额的动作都是两段式：
+
+1. **① 预览**：宿主只做本地参数校验与摘要计算，返回 `202 {status:'pending', summary, confirmToken, expiresIn}`，**不调用任何变更命令**。
+2. **② 确认**：携带 `confirmToken` 再请求。宿主校验令牌（存在 / 未过期 / 未使用 / 摘要一致）后消费它，才真正执行。
+
+摘要覆盖动作的全部可执行字段（收件人、抄送、密送、主题、正文 SHA-256、正文格式、附件哈希、`replyAll`、`includeAttachments`、`confirmString`、`cutoff` 等）。审阅卡上看到什么，执行的就是什么；任一字段不一致即 409，要求重新审阅。
+
+令牌是**审阅与执行内容一致性**的保证，不是「人类在场证明」——同机同 uid 的 Agent 本来就持有同一份凭据。
+
+## 安全边界
+
+| 项 | 处理 |
+|---|---|
+| 调用者 | 路由注册在 `/api` 前缀 handler 内、宿主鉴权之后；非 owner 一律 403，无凭据 401 |
+| 邮件正文 | `sanitize-html` 白名单清洗，`<style>`/`<script>`/`on*`/`style=` 全部剥离，`<a>` 改写为 `<span>` |
+| 渲染 | `iframe sandbox`（无 `allow-scripts`、无 `allow-forms`）+ srcdoc 首部 CSP meta；远程图片永不加载 |
+| 附件 | 每次下载落在新建的空子目录，复核 `lstat`/`realpath`/dirname 后才回传字节；异常产物 rename 进 `quarantine/` 隔离而非删除 |
+| 出站文本 | 错误与日志统一经 `redact()`：掩码 token、邮箱本地部分与 home 路径 |
+| 限额 | 插件侧按路由分桶限流（只读 60/min、写 20/min、上传 5/min），超限直接 429，不 spawn CLI |
+
+## 已知限制
+
+- 仅在 Linux 上验证；Windows/macOS 未实机验证。
+- 不做实时新邮件推送（只有轮询）。
+- 不从回收站恢复（CLI 无对应子命令）。
+- 正文只做纯文本 / Markdown，不做富文本编辑器。
+- 草稿只存在组件状态里，切换面板即丢。
+- 营销邮件的视觉还原会被有意降级（丢弃 `<style>` 是安全取舍）。
+
+## 环境要求
+
+- DeepSeek Harness `0.2.2-rc.5`（`engines.dsh` 限定 `>=0.2.2-rc.5 <0.3.0`）
+- `@tencent-qqmail/agently-cli` `1.0.18`（默认随插件安装；也可用全局安装并配置 `cliPath`）
+
+本地 `link:` 安装时 pnpm 不为其解析依赖，需先在插件目录执行 `pnpm install`，否则自带 CLI 解析失败、回落全局或进入缺失态。

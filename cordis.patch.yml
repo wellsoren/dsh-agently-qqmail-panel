@@ -1,0 +1,5 @@
+- insert:
+    - id: agently-qqmail-panel
+      name: dsh-agently-qqmail-panel
+      config:
+        bundledCli: true

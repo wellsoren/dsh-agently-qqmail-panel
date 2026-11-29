@@ -1,0 +1,71 @@
+{
+  "name": "dsh-agently-qqmail-panel",
+  "version": "0.1.0",
+  "description": "Agent Mail panel for DeepSeek Harness: a self-contained sidebar mailbox panel backed by @tencent-qqmail/agently-cli, with review-before-execute confirmation, HTML sanitizing and sandboxed rendering.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "icon": "icon.svg",
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0",
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "entry": "./client.js",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "dependencies": {
+    "@tencent-qqmail/agently-cli": "1.0.18",
+    "markdown-it": "15.0.3",
+    "sanitize-html": "2.18.2"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "cordis",
+    "qqmail",
+    "agently",
+    "mail"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wellsoren/dsh-agently-qqmail-panel.git"
+  },
+  "homepage": "https://github.com/wellsoren/dsh-agently-qqmail-panel#readme",
+  "bugs": {
+    "url": "https://github.com/wellsoren/dsh-agently-qqmail-panel/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "author": "wellsoren",
+  "license": "MIT"
+}
