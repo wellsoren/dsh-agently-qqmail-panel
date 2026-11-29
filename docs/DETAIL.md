@@ -45,7 +45,7 @@
 
 正文页避免嵌套滚动：元信息与操作在顶部，附件/链接折叠进 `<details>`，**只有 iframe 自己滚动**，高度撑满剩余空间。输入框在窄屏为 16px（低于此 iOS Safari 聚焦会强制放大页面），触控目标不小于 38–44px，底部留 `env(safe-area-inset-bottom)`。
 
-四个文件夹的数量由 `GET /counts` 提供：CLI 没有计数接口，每箱按 `--limit 50` 取一页来数，超过 50 显示 `50+`。整组结果服务端缓存 `countsCacheMs`（默认 10 分钟），任何写操作后失效；四个调用并发发出。`folderCounts: false` 时该路由返回 `{disabled:true}` 且**不 spawn 任何进程**，文件夹页也就没有数字。
+文件夹后只显示**未读**数量：`GET /counts` 每箱用 `+list --is-unread --limit 50` 数一页，超过 50 显示 `50+`，**没有未读就完全不显示**（一排 0 是噪音）。CLI 没有计数接口，所以这是四箱子集里最省又能说明问题的数字。整组结果服务端缓存 `countsCacheMs`（默认 10 分钟），任何写操作后失效；四个调用并发发出（实测冷启动约 2s，热路径 1ms）。`unreadCounts: false` 时该路由返回 `{disabled:true}` 且**不 spawn 任何进程**，文件夹页也就没有徽标。
 
 ## 文案与本地化
 
@@ -59,8 +59,8 @@
 - `GET /message` 额外返回 `srcDoc`：已拼好 CSP meta 的完整文档，前端直接写进 `iframe.srcdoc`，避免在浏览器侧拼串。
 - 上传接口返回 `201 {uploads:[{id,sha256,size,displayName}]}`。
 - `attachments/cleanup` 的 ② 只接受 `{confirmToken}`：审阅时刻 `cutoff` 由宿主按令牌记录，最终删除集合始终按该 `cutoff` 重算，客户端无法影响。
-- `GET /counts` 返回 `{folders:{inbox|sent|trash|spam:{count,capped,error?}}, checkedAt}`；单箱失败只把该箱的 `count` 置 `null`，不拖垮整屏。
-- `GET /doctor` 的 `features` 增加 `folderCounts`。
+- `GET /counts` 返回 `{folders:{inbox|sent|trash|spam:{unread,capped,error?}}, checkedAt}`；单箱失败只把该箱的 `unread` 置 `null`（该行不显示徽标），不拖垮整屏。
+- `GET /doctor` 的 `features` 增加 `unreadCounts`。
 
 ## 已知限制
 

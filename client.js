@@ -35,7 +35,7 @@ window.__ModuleLoader__.load({
       'folder.trash': '回收站',
       'folder.spam': '垃圾邮件',
       'folder.label': '邮箱文件夹',
-      'folder.countAria': '{name}，{count} 封',
+      'folder.countAria': '{name}，{count} 封未读',
       'list.search': '搜索邮件',
       'list.searchPlaceholder': '搜索主题或正文…',
       'list.scope.all': '全部',
@@ -188,7 +188,7 @@ window.__ModuleLoader__.load({
       'folder.trash': 'Trash',
       'folder.spam': 'Spam',
       'folder.label': 'Mail folders',
-      'folder.countAria': '{name}: {count} messages',
+      'folder.countAria': '{name}: {count} unread',
       'list.search': 'Search mail',
       'list.searchPlaceholder': 'Search subject or body…',
       'list.scope.all': 'All',
@@ -397,6 +397,7 @@ window.__ModuleLoader__.load({
 .aqp-folderRow:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.1))}
 .aqp-folderRow:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-2px}
 .aqp-count{flex:none;opacity:.62;font-size:13px;font-variant-numeric:tabular-nums}
+.aqp-unread{flex:none;min-width:20px;text-align:right;font-size:13px;font-weight:600;color:var(--dsw-alias-state-business-primary,#4d6bfe);font-variant-numeric:tabular-nums}
 .aqp-chevron{flex:none;opacity:.4;font-size:18px}
 .aqp-readerColumn{display:flex;flex-direction:column;flex:1;min-height:0}
 .aqp-readerMeta{padding:10px 14px 0;flex:none}
@@ -1427,28 +1428,23 @@ window.__ModuleLoader__.load({
           { className: 'aqp-scroll' },
           folders.map((name) => {
             const entry = counts?.[name]
-            const label =
-              entry === undefined || entry.count === null || entry.count === undefined
-                ? countsLoading
-                  ? '\u2026'
-                  : ''
-                : entry.capped
-                  ? `${entry.count}+`
-                  : String(entry.count)
+            const unread = typeof entry?.unread === 'number' ? entry.unread : null
+            // Nothing unread means no badge at all: a row of zeroes is noise.
+            const label = unread === null ? (countsLoading ? '\u2026' : '') : unread > 0 ? (entry.capped ? `${unread}+` : String(unread)) : ''
+            const spoken = unread !== null && unread > 0
+              ? t('folder.countAria', { name: t(`folder.${name}`), count: entry.capped ? `${unread}+` : String(unread) })
+              : t(`folder.${name}`)
             return h(
               'button',
               {
                 key: name,
                 type: 'button',
                 className: 'aqp-folderRow',
-                'aria-label':
-                  label === ''
-                    ? t(`folder.${name}`)
-                    : t('folder.countAria', { name: t(`folder.${name}`), count: label }),
+                'aria-label': spoken,
                 onClick: () => onOpen(name),
               },
               h('span', { className: 'aqp-grow' }, t(`folder.${name}`)),
-              h('span', { className: 'aqp-count', 'aria-hidden': 'true' }, label),
+              label === '' ? null : h('span', { className: 'aqp-unread', 'aria-hidden': 'true' }, label),
               h('span', { className: 'aqp-chevron', 'aria-hidden': 'true' }, '\u203a'),
             )
           }),
@@ -1638,7 +1634,6 @@ window.__ModuleLoader__.load({
       }, [narrow, selectedId])
 
       const loadCounts = useCallback(async () => {
-        if (doctor?.features?.folderCounts !== true) return
         setCountsLoading(true)
         setCountsError(null)
         try {
@@ -1652,16 +1647,19 @@ window.__ModuleLoader__.load({
         } finally {
           setCountsLoading(false)
         }
-      }, [doctor, t])
+      }, [t])
 
       // Counts cost one CLI call per folder, so they are fetched once when the
-      // folder screen is shown and refreshed only after a write.
+      // folder screen is shown and refreshed only after a write. The latch is
+      // taken only after the feature flag is known: on the first render `doctor`
+      // is still null, and latching there would never retry.
       useEffect(() => {
         if (!narrow || mobileLayer !== 'folders') return
+        if (doctor?.features?.unreadCounts !== true) return
         if (countsAttempted.current) return
         countsAttempted.current = true
         void loadCounts()
-      }, [loadCounts, mobileLayer, narrow])
+      }, [doctor, loadCounts, mobileLayer, narrow])
 
       const refreshCounts = useCallback(() => {
         countsAttempted.current = false

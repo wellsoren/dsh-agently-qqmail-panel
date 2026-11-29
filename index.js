@@ -58,7 +58,7 @@ export function resolveConfig(ctx, raw = {}) {
     listPollMs: asPositiveInt(raw.listPollMs, 120_000, 5000),
     doctorCacheMs: asPositiveInt(raw.doctorCacheMs, 30_000, 0),
     countsCacheMs: asPositiveInt(raw.countsCacheMs, 600_000, 0),
-    folderCounts: raw.folderCounts !== false,
+    unreadCounts: raw.unreadCounts !== false && raw.folderCounts !== false,
     unreadPollMs: asPositiveInt(raw.unreadPollMs, 60_000, 5000),
     unreadBadge: raw.unreadBadge === true,
     allowGlobalInstall: raw.allowGlobalInstall === true,
