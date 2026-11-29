@@ -22,6 +22,7 @@ window.__ModuleLoader__.load({
       'folder.trash': '回收站',
       'folder.spam': '垃圾邮件',
       'folder.label': '邮箱文件夹',
+      'folder.countAria': '{name}，{count} 封',
       'list.search': '搜索邮件',
       'list.searchPlaceholder': '搜索主题或正文…',
       'list.scope.all': '全部',
@@ -161,6 +162,7 @@ window.__ModuleLoader__.load({
       'folder.trash': 'Trash',
       'folder.spam': 'Spam',
       'folder.label': 'Mail folders',
+      'folder.countAria': '{name}: {count} messages',
       'list.search': 'Search mail',
       'list.searchPlaceholder': 'Search subject or body…',
       'list.scope.all': 'All',
@@ -354,8 +356,36 @@ window.__ModuleLoader__.load({
 .aqp-popover{position:absolute;left:8px;bottom:8px;width:250px;background:var(--dsw-alias-bg-l1,#fff);color:var(--dsw-alias-label-primary,#111);border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:var(--dsw-radius-md,8px);box-shadow:0 10px 30px rgba(0,0,0,.2);padding:10px;z-index:15;font-size:13px}
 .aqp-spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:aqp-spin .7s linear infinite}
 @keyframes aqp-spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.aqp-spin{animation-duration:2s}}
+/* Narrow (phone) layout: three stacked layers instead of three columns. */
+.aqp-root[data-narrow="true"]{flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0)}
+.aqp-narrowTrack{position:relative;flex:1;min-height:0;overflow:hidden}
+.aqp-layer{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;background:var(--dsw-alias-bg-l1,Canvas);transition:transform .22s var(--ds-ease-in-out,ease)}
+.aqp-layer[data-active="false"]{pointer-events:none}
+.aqp-layerHead{display:flex;align-items:center;gap:6px;padding:4px 8px;min-height:48px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.24))}
+.aqp-layerTitle{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aqp-backBtn{flex:none;min-width:44px;min-height:44px;font-size:22px;line-height:1;border:none;background:transparent;color:inherit;border-radius:var(--dsw-radius-md,8px);cursor:pointer}
+.aqp-backBtn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
+.aqp-backBtn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-2px}
+.aqp-folderScreen{display:flex;flex-direction:column;flex:1;min-height:0}
+.aqp-folderRow{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:0 16px;border:none;border-bottom:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.16));background:transparent;color:inherit;font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.aqp-folderRow:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.1))}
+.aqp-folderRow:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-2px}
+.aqp-count{flex:none;opacity:.62;font-size:13px;font-variant-numeric:tabular-nums}
+.aqp-chevron{flex:none;opacity:.4;font-size:18px}
+.aqp-readerColumn{display:flex;flex-direction:column;flex:1;min-height:0}
+.aqp-readerMeta{padding:10px 14px 0;flex:none}
+.aqp-extras{flex:none;margin:6px 14px 0;font-size:13px}
+.aqp-extras>summary{cursor:pointer;min-height:36px;padding:7px 0;list-style:revert}
+.aqp-frameFillWrap{display:flex;flex:1;min-height:0;padding:10px 12px 12px}
+.aqp-frameFill{flex:1;min-height:0;height:auto}
+.aqp-narrow .aqp-input,.aqp-narrow .aqp-textarea,.aqp-narrow .aqp-select{font-size:16px}
+.aqp-narrow .aqp-btn{min-height:38px;padding:7px 11px}
+.aqp-narrow .aqp-item{padding:12px 14px}
+.aqp-narrow .aqp-toolbar{padding:6px 8px;gap:6px}
+.aqp-narrow .aqp-popover{left:8px;right:8px;width:auto;max-height:70%;overflow:auto}
+@media (prefers-reduced-motion:reduce){.aqp-spin{animation-duration:2s}.aqp-layer{transition:none}}
 `
+
 
     // ----------------------------------------------------------------- helpers
     const EMAIL = /^[^\s@,<>"]+@[^\s@,<>"]+\.[^\s@,<>"]{2,}$/
@@ -706,7 +736,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Reader({ t, data, onReply, onReplyAll, onForward, onTrash, onDelete, onDownload, busy, downloadError }) {
+    function Reader({ t, data, onReply, onReplyAll, onForward, onTrash, onDelete, onDownload, busy, downloadError, narrow }) {
       if (data === null || data === undefined) {
         return h('div', { className: 'aqp-empty', role: 'status' }, t('state.empty.none'))
       }
@@ -714,46 +744,57 @@ window.__ModuleLoader__.load({
       const fileAttachments = (attachments ?? []).filter((entry) => entry.kind === 'file' && entry.id !== undefined)
       const linkAttachments = (attachments ?? []).filter((entry) => entry.kind === 'link' && typeof entry.url === 'string')
 
-      return h(
+      const openExternal = (raw) => {
+        let parsed
+        try {
+          parsed = new URL(raw)
+        } catch {
+          return
+        }
+        if (parsed.protocol !== 'https:') return
+        window.open(parsed.toString(), '_blank', 'noopener,noreferrer')
+      }
+
+      const frame = h('iframe', {
+        className: narrow ? 'aqp-frame aqp-frameFill' : 'aqp-frame',
+        title: message.subject || t('list.noSubject'),
+        // No allow-scripts and no allow-forms: an opaque origin with no active
+        // content. Height is fixed, so the parent never measures the document.
+        sandbox: '',
+        referrerPolicy: 'no-referrer',
+        srcDoc: srcDoc ?? '',
+      })
+
+      const actions = h(
         'div',
-        { className: 'aqp-reader' },
+        { className: 'aqp-inline', style: { marginTop: 8 } },
+        h(ToolbarButton, { onClick: () => onReply(message), disabled: busy }, t('action.reply')),
+        h(ToolbarButton, { onClick: () => onReplyAll(message), disabled: busy }, t('action.replyAll')),
+        h(ToolbarButton, { onClick: () => onForward(message), disabled: busy }, t('action.forward')),
+        h(ToolbarButton, { onClick: () => onTrash(message), disabled: busy, tone: 'danger' }, t('action.trash')),
+        h(ToolbarButton, { onClick: () => onDelete(message), disabled: busy, tone: 'danger' }, t('action.delete')),
+      )
+
+      const meta = h(
+        'div',
+        null,
         h(
           'div',
-          { className: 'aqp-readerHead' },
-          h('div', { className: 'aqp-subjectBig', 'aria-live': 'polite' }, message.subject || t('list.noSubject')),
-          h(
-            'div',
-            { className: 'aqp-meta' },
-            `${t('list.from')}: ${message.from?.name || ''} <${message.from?.email || ''}> · ${formatTime(message.createdAt)}`,
-          ),
-          h('div', { className: 'aqp-meta' }, `${t('list.to')}: ${(message.to ?? []).map((entry) => entry.email).join(', ')}`),
-          (message.cc ?? []).length > 0
-            ? h('div', { className: 'aqp-meta' }, `${t('confirm.cc')}: ${(message.cc ?? []).map((entry) => entry.email).join(', ')}`)
-            : null,
-          h(
-            'div',
-            { className: 'aqp-inline', style: { marginTop: 8 } },
-            h(ToolbarButton, { onClick: () => onReply(message), disabled: busy }, t('action.reply')),
-            h(ToolbarButton, { onClick: () => onReplyAll(message), disabled: busy }, t('action.replyAll')),
-            h(ToolbarButton, { onClick: () => onForward(message), disabled: busy }, t('action.forward')),
-            h(ToolbarButton, { onClick: () => onTrash(message), disabled: busy, tone: 'danger' }, t('action.trash')),
-            h(ToolbarButton, { onClick: () => onDelete(message), disabled: busy, tone: 'danger' }, t('action.delete')),
-          ),
+          { className: 'aqp-meta' },
+          `${t('list.from')}: ${message.from?.name || ''} <${message.from?.email || ''}> · ${formatTime(message.createdAt)}`,
         ),
-        h('div', { className: 'aqp-frameWrap' }, h('iframe', {
-          className: 'aqp-frame',
-          title: message.subject || t('list.noSubject'),
-          // No allow-scripts and no allow-forms: an opaque origin with no
-          // active content. Height is fixed so the parent never measures it.
-          sandbox: '',
-          referrerPolicy: 'no-referrer',
-          srcDoc: srcDoc ?? '',
-        })),
+        h('div', { className: 'aqp-meta' }, `${t('list.to')}: ${(message.to ?? []).map((entry) => entry.email).join(', ')}`),
+        (message.cc ?? []).length > 0
+          ? h('div', { className: 'aqp-meta' }, `${t('confirm.cc')}: ${(message.cc ?? []).map((entry) => entry.email).join(', ')}`)
+          : null,
+      )
+
+      const linkList =
         (links ?? []).length > 0
           ? h(
               'div',
-              { className: 'aqp-section' },
-              h('div', { style: { marginBottom: 4 } }, t('state.links')),
+              { className: narrow ? 'aqp-inline' : 'aqp-section' },
+              narrow ? null : h('div', { style: { marginBottom: 4 } }, t('state.links')),
               links.map((link, index) =>
                 h(
                   'button',
@@ -762,67 +803,84 @@ window.__ModuleLoader__.load({
                     type: 'button',
                     className: 'aqp-btn',
                     style: { marginRight: 6, marginTop: 4 },
-                    onClick: () => {
-                      let parsed
-                      try {
-                        parsed = new URL(link.url)
-                      } catch {
-                        return
-                      }
-                      if (parsed.protocol !== 'https:') return
-                      window.open(parsed.toString(), '_blank', 'noopener,noreferrer')
-                    },
+                    onClick: () => openExternal(link.url),
                   },
                   link.text || link.url,
                 ),
               ),
             )
-          : null,
+          : null
+
+      const attachmentList = h(
+        'div',
+        { className: narrow ? 'aqp-inline' : 'aqp-section' },
+        narrow ? null : h('div', { style: { marginBottom: 4 } }, t('state.attachmentsTitle')),
+        (attachments ?? []).length === 0 ? h('span', { className: 'aqp-muted' }, t('state.noAttachments')) : null,
+        fileAttachments.map((entry) =>
+          h(
+            'span',
+            { key: entry.id, className: 'aqp-chip' },
+            `${entry.name} · ${formatBytes(entry.size)}`,
+            h(
+              'button',
+              { type: 'button', className: 'aqp-btn', style: { padding: '1px 6px' }, disabled: busy, onClick: () => onDownload(message, entry) },
+              t('action.download'),
+            ),
+          ),
+        ),
+        linkAttachments.map((entry, index) =>
+          h(
+            'span',
+            { key: `${index}-${entry.name}`, className: 'aqp-chip' },
+            entry.name,
+            h(
+              'button',
+              { type: 'button', className: 'aqp-btn', style: { padding: '1px 6px' }, onClick: () => openExternal(entry.url) },
+              t('action.openLink'),
+            ),
+          ),
+        ),
+        downloadError ? h('p', { className: 'aqp-muted aqp-error', role: 'alert' }, downloadError) : null,
+      )
+
+      if (narrow) {
+        // One scroller only: the iframe owns vertical scrolling, so nothing
+        // nests. Extras collapse above it instead of pushing it off-screen.
+        const extraCount = (attachments ?? []).length + (links ?? []).length
+        return h(
+          'div',
+          { className: 'aqp-readerColumn' },
+          h('div', { className: 'aqp-readerMeta' }, meta, actions),
+          extraCount > 0
+            ? h(
+                'details',
+                { className: 'aqp-extras' },
+                h(
+                  'summary',
+                  null,
+                  `${t('state.attachmentsTitle')} ${(attachments ?? []).length} · ${t('state.links')} ${(links ?? []).length}`,
+                ),
+                linkList,
+                attachmentList,
+              )
+            : null,
+          h('div', { className: 'aqp-frameFillWrap' }, frame),
+        )
+      }
+
+      return h(
+        'div',
+        { className: 'aqp-reader' },
         h(
           'div',
-          { className: 'aqp-section' },
-          h('div', { style: { marginBottom: 4 } }, t('state.attachmentsTitle')),
-          (attachments ?? []).length === 0 ? h('span', { className: 'aqp-muted' }, t('state.noAttachments')) : null,
-          fileAttachments.map((entry) =>
-            h(
-              'span',
-              { key: entry.id, className: 'aqp-chip' },
-              `${entry.name} · ${formatBytes(entry.size)}`,
-              h(
-                'button',
-                { type: 'button', className: 'aqp-btn', style: { padding: '1px 6px' }, disabled: busy, onClick: () => onDownload(message, entry) },
-                t('action.download'),
-              ),
-            ),
-          ),
-          linkAttachments.map((entry, index) =>
-            h(
-              'span',
-              { key: `${index}-${entry.name}`, className: 'aqp-chip' },
-              entry.name,
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'aqp-btn',
-                  style: { padding: '1px 6px' },
-                  onClick: () => {
-                    let parsed
-                    try {
-                      parsed = new URL(entry.url)
-                    } catch {
-                      return
-                    }
-                    if (parsed.protocol !== 'https:') return
-                    window.open(parsed.toString(), '_blank', 'noopener,noreferrer')
-                  },
-                },
-                t('action.openLink'),
-              ),
-            ),
-          ),
-          downloadError ? h('p', { className: 'aqp-muted aqp-error', role: 'alert' }, downloadError) : null,
+          { className: 'aqp-readerHead' },
+          h('div', { className: 'aqp-subjectBig', 'aria-live': 'polite' }, message.subject || t('list.noSubject')),
+          meta,
+          actions,
         ),
+        h('div', { className: 'aqp-frameWrap' }, frame),
+        linkList,
+        attachmentList,
       )
     }
 
@@ -1233,6 +1291,116 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /** Track the panel's own width, not the user agent: narrow windows count too. */
+    function useNarrow(ref) {
+      const [narrow, setNarrow] = useState(false)
+      useEffect(() => {
+        const node = ref.current
+        if (node === null || node === undefined) return undefined
+        const apply = (width) => {
+          if (Number.isFinite(width) && width > 0) setNarrow(width < 768)
+        }
+        apply(node.clientWidth)
+        if (typeof ResizeObserver === 'undefined') return undefined
+        const observer = new ResizeObserver((entries) => {
+          for (const entry of entries) apply(entry.contentRect.width)
+        })
+        observer.observe(node)
+        return () => observer.disconnect()
+      }, [ref])
+      return narrow
+    }
+
+    /**
+     * One screen of the narrow drill-down. Layers stay mounted and slide, so
+     * going back never refetches the list and never loses its scroll position.
+     */
+    function Layer({ index, depth, children }) {
+      const ref = useRef(null)
+      const active = index === depth
+      useEffect(() => {
+        const node = ref.current
+        if (node === null || node === undefined) return
+        // Off-screen layers must leave the tab order and the accessibility tree.
+        if ('inert' in node) node.inert = !active
+      }, [active])
+      return h(
+        'div',
+        {
+          ref,
+          className: 'aqp-layer',
+          'data-active': active ? 'true' : 'false',
+          'aria-hidden': active ? undefined : 'true',
+          style: { transform: `translateX(${(index - depth) * 100}%)` },
+        },
+        children,
+      )
+    }
+
+    function LayerHead({ t, title, onBack, trailing }) {
+      return h(
+        'div',
+        { className: 'aqp-layerHead' },
+        onBack === undefined
+          ? null
+          : h(
+              'button',
+              { type: 'button', className: 'aqp-backBtn', onClick: onBack, 'aria-label': t('action.back'), title: t('action.back') },
+              '\u2039',
+            ),
+        h('span', { className: 'aqp-layerTitle' }, title),
+        trailing ?? null,
+      )
+    }
+
+    function FolderScreen({ t, counts, countsLoading, countsError, onOpen, onOpenSettings }) {
+      const folders = ['inbox', 'sent', 'trash', 'spam']
+      return h(
+        'div',
+        { className: 'aqp-folderScreen' },
+        h(
+          'div',
+          { className: 'aqp-layerHead' },
+          h('span', { className: 'aqp-layerTitle' }, t('panel.title')),
+          h('button', { type: 'button', className: 'aqp-btn', onClick: onOpenSettings }, t('panel.settings')),
+        ),
+        countsError !== null && countsError !== undefined
+          ? h('p', { className: 'aqp-notice aqp-error', role: 'alert', style: { margin: '8px 12px 0' } }, countsError)
+          : null,
+        h(
+          'div',
+          { className: 'aqp-scroll' },
+          folders.map((name) => {
+            const entry = counts?.[name]
+            const label =
+              entry === undefined || entry.count === null || entry.count === undefined
+                ? countsLoading
+                  ? '\u2026'
+                  : ''
+                : entry.capped
+                  ? `${entry.count}+`
+                  : String(entry.count)
+            return h(
+              'button',
+              {
+                key: name,
+                type: 'button',
+                className: 'aqp-folderRow',
+                'aria-label':
+                  label === ''
+                    ? t(`folder.${name}`)
+                    : t('folder.countAria', { name: t(`folder.${name}`), count: label }),
+                onClick: () => onOpen(name),
+              },
+              h('span', { className: 'aqp-grow' }, t(`folder.${name}`)),
+              h('span', { className: 'aqp-count', 'aria-hidden': 'true' }, label),
+              h('span', { className: 'aqp-chevron', 'aria-hidden': 'true' }, '\u203a'),
+            )
+          }),
+        ),
+      )
+    }
+
     // ------------------------------------------------------------------ panel
     function MailPanel(props) {
       const { t } = props
@@ -1270,6 +1438,17 @@ window.__ModuleLoader__.load({
       const [scope, setScope] = useState('SEARCH_IN_ALL')
       const [unreadOnly, setUnreadOnly] = useState(false)
       const abortRef = useRef(null)
+      const rootRef = useRef(null)
+      const narrow = useNarrow(rootRef)
+      const loadedKey = useRef('')
+      const countsAttempted = useRef(false)
+      const previousNarrow = useRef(false)
+      const [mobileLayer, setMobileLayer] = useState('folders')
+      const [counts, setCounts] = useState(null)
+      const [countsLoading, setCountsLoading] = useState(false)
+      const [countsError, setCountsError] = useState(null)
+
+      const depth = composer !== null ? 3 : mobileLayer === 'reader' ? 2 : mobileLayer === 'list' ? 1 : 0
 
       const gate = useMemo(() => {
         if (loadingDoctor && doctor === null) return 'loading'
@@ -1366,7 +1545,11 @@ window.__ModuleLoader__.load({
             setItems((current) => (cursor === undefined ? payload.items : [...current, ...payload.items]))
             setPagination(payload.pagination ?? { hasMore: false })
           } catch (error) {
-            if (error?.name !== 'AbortError') setListError(messageOf(error, t))
+            if (error?.name !== 'AbortError') {
+              // Let the next layer change retry instead of caching the failure.
+              loadedKey.current = ''
+              setListError(messageOf(error, t))
+            }
           } finally {
             setListLoading(false)
           }
@@ -1374,14 +1557,61 @@ window.__ModuleLoader__.load({
         [folder, t],
       )
 
-      // Folder mode own its own reload; search mode is driven by the debounce below.
+      // A folder or mode change closes the reader and drops back to the list.
       useEffect(() => {
-        if (gate !== 'ready') return
         setSelectedId(null)
         setMessage(null)
-        if (searchMode) return
+        setMobileLayer((layer) => (layer === 'reader' ? 'list' : layer))
+      }, [folder, searchMode])
+
+      // Load once per folder, and on narrow only once the list is reachable:
+      // opening the panel on a phone must not spend a request on the inbox.
+      useEffect(() => {
+        if (gate !== 'ready' || searchMode) return
+        if (narrow && mobileLayer === 'folders') return
+        const key = `dir:${folder}`
+        if (loadedKey.current === key) return
+        loadedKey.current = key
         void loadList()
-      }, [gate, folder, searchMode, loadList])
+      }, [gate, folder, mobileLayer, narrow, searchMode, loadList])
+
+      // Entering narrow mode with a message open should show that message.
+      useEffect(() => {
+        const was = previousNarrow.current
+        previousNarrow.current = narrow
+        if (narrow && !was) setMobileLayer(selectedId !== null ? 'reader' : 'folders')
+      }, [narrow, selectedId])
+
+      const loadCounts = useCallback(async () => {
+        if (doctor?.features?.folderCounts !== true) return
+        setCountsLoading(true)
+        setCountsError(null)
+        try {
+          const payload = await apiRequest('/counts')
+          setCounts(payload.folders ?? {})
+        } catch (error) {
+          // A Host from before this route existed simply has no counts; that is
+          // not an error worth a banner, only a missing number.
+          if (error?.status === 404) setCounts({})
+          else setCountsError(messageOf(error, t))
+        } finally {
+          setCountsLoading(false)
+        }
+      }, [doctor, t])
+
+      // Counts cost one CLI call per folder, so they are fetched once when the
+      // folder screen is shown and refreshed only after a write.
+      useEffect(() => {
+        if (!narrow || mobileLayer !== 'folders') return
+        if (countsAttempted.current) return
+        countsAttempted.current = true
+        void loadCounts()
+      }, [loadCounts, mobileLayer, narrow])
+
+      const refreshCounts = useCallback(() => {
+        countsAttempted.current = false
+        setCounts(null)
+      }, [])
 
       // 300ms debounce; a short query is not searched at all.
       useEffect(() => {
@@ -1401,14 +1631,16 @@ window.__ModuleLoader__.load({
         const timer = setInterval(() => {
           if (document.visibilityState !== 'visible') return
           if (review !== null || composer !== null || settingsOpen) return
+          if (narrow && mobileLayer === 'folders') return
           void loadList()
         }, interval)
         return () => clearInterval(timer)
-      }, [composer, doctor, gate, loadList, review, searchMode, settingsOpen])
+      }, [composer, doctor, gate, loadList, mobileLayer, narrow, review, searchMode, settingsOpen])
 
       const openMessage = useCallback(
         async (id) => {
           setSelectedId(id)
+          setMobileLayer('reader')
           setMessage(null)
           setMessageLoading(true)
           setMessageError(null)
@@ -1517,6 +1749,8 @@ window.__ModuleLoader__.load({
           } else {
             setMessage(null)
             setSelectedId(null)
+            // A write changes what the folder screen should report.
+            refreshCounts()
             await loadList()
           }
         } catch (error) {
@@ -1611,6 +1845,210 @@ window.__ModuleLoader__.load({
         }
       }, [t])
 
+      const onRootKeyDown = (event) => {
+        if (event.key !== 'Escape' || !narrow) return
+        if (composer !== null) {
+          setComposer(null)
+          return
+        }
+        if (settingsOpen) {
+          setSettingsOpen(false)
+          return
+        }
+        if (mobileLayer === 'reader') {
+          setMobileLayer('list')
+          return
+        }
+        if (mobileLayer === 'list') setMobileLayer('folders')
+      }
+
+      const emptyKey = searchMode
+        ? 'state.empty.search'
+        : folder === 'inbox'
+          ? 'state.empty.inbox'
+          : 'state.empty.none'
+
+      const listTools = [
+        h(
+          'div',
+          { key: 'search', className: 'aqp-toolbar' },
+          h('input', {
+            className: 'aqp-input aqp-grow',
+            placeholder: t('list.searchPlaceholder'),
+            'aria-label': t('list.search'),
+            value: query,
+            onChange: (event) => setQuery(event.currentTarget.value),
+            onKeyDown: (event) => {
+              if (event.nativeEvent?.isComposing === true || event.isComposing === true) return
+              if (event.key === 'Enter') {
+                if (query.trim().length === 0) setSearchMode(false)
+                else setSearchMode(true)
+              }
+            },
+          }),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'aqp-btn',
+              onClick: () => {
+                if (query.trim().length === 0) {
+                  setSearchMode(false)
+                  void loadList()
+                  return
+                }
+                setSearchMode(true)
+                void loadList()
+              },
+            },
+            t('list.search'),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'aqp-btn',
+              onClick: () => {
+                setUnreadOnly((value) => !value)
+              },
+              'aria-pressed': unreadOnly ? 'true' : 'false',
+            },
+            t('list.unreadOnly'),
+          ),
+          narrow ? null : h(ToolbarButton, { onClick: () => void loadList() }, t('action.refresh')),
+        ),
+        h(
+          'div',
+          { key: 'filters', className: 'aqp-toolbar', style: { paddingTop: 0 } },
+          searchMode
+            ? h(
+                'select',
+                {
+                  className: 'aqp-select',
+                  value: scope,
+                  onChange: (event) => {
+                    setScope(event.currentTarget.value)
+                  },
+                  'aria-label': t('list.search'),
+                },
+                h('option', { value: 'SEARCH_IN_ALL' }, t('list.scope.all')),
+                h('option', { value: 'SEARCH_IN_SUBJECT' }, t('list.scope.subject')),
+                h('option', { value: 'SEARCH_IN_CONTENT' }, t('list.scope.content')),
+              )
+            : null,
+          searchMode
+            ? h(
+                ToolbarButton,
+                {
+                  onClick: () => {
+                    setSearchMode(false)
+                    setQuery('')
+                    loadedKey.current = ''
+                  },
+                },
+                t('list.clearFilter'),
+              )
+            : null,
+          h(ToolbarButton, { onClick: () => setComposer({ mode: 'new' }) }, t('action.send')),
+          folder === 'trash' && !searchMode
+            ? h(ToolbarButton, { onClick: () => void stageDeleteAll(), tone: 'danger' }, t('action.deleteAll'))
+            : null,
+          h('span', { className: 'aqp-grow' }),
+          h('span', { className: 'aqp-muted', style: { fontSize: 12 } }, t('list.count', { count: String(items.length) })),
+        ),
+      ]
+
+      const listBody = [
+        listError !== null
+          ? h('p', { key: 'err', className: 'aqp-notice aqp-error', role: 'alert', style: { margin: '0 8px 8px' } }, listError)
+          : null,
+        h(MessageList, {
+          key: 'items',
+          t,
+          items,
+          selectedId,
+          onSelect: (id) => void openMessage(id),
+          onLoadMore: () => void loadList({ cursor: pagination.nextCursor }),
+          hasMore: pagination.hasMore === true && pagination.nextCursor !== undefined,
+          loading: listLoading,
+          emptyKey,
+        }),
+      ]
+
+      const readerView = (isNarrow) =>
+        messageLoading
+          ? h('div', { className: 'aqp-empty', role: 'status' }, h(Spinner), t('state.loading'))
+          : messageError !== null
+            ? h(
+                'div',
+                { className: 'aqp-empty' },
+                h(
+                  'div',
+                  { className: 'aqp-stack' },
+                  h('p', null, messageError),
+                  h(ToolbarButton, { onClick: () => selectedId !== null && void openMessage(selectedId) }, t('error.retry')),
+                ),
+              )
+            : h(Reader, {
+                t,
+                data: message,
+                busy: reviewBusy,
+                downloadError,
+                narrow: isNarrow === true,
+                onReply: (target) => setComposer({ mode: 'reply', message: target }),
+                onReplyAll: (target) => setComposer({ mode: 'replyAll', message: target }),
+                onForward: (target) => setComposer({ mode: 'forward', message: target }),
+                onTrash: (target) => void trashMessage(target),
+                onDelete: (target) => void deleteMessage(target),
+                onDownload: (target, attachment) => void download(target, attachment),
+              })
+
+      const composerEl =
+        composer === null
+          ? null
+          : h(Composer, {
+              t,
+              mode: composer.mode,
+              message: composer.message ?? null,
+              onCancel: () => setComposer(null),
+              onUpload: uploadFile,
+              onDiscardUpload: discardUpload,
+              busy: reviewBusy,
+              onStage: async (request) => {
+                await stage({ ...request, kind: 'compose' })
+              },
+            })
+
+      const settingsEl = settingsOpen
+        ? h(SettingsPopover, {
+            key: 'settings',
+            t,
+            account,
+            skill: doctor?.skill,
+            allowSkillInstall: doctor?.features?.skillInstall === true,
+            cleanupResult,
+            onClose: () => setSettingsOpen(false),
+            onLogout: () => void stageLogout(),
+            onCleanup: () => void stageCleanup(),
+            onInstallSkill: () => void stageInstallSkill(),
+          })
+        : null
+
+      const reviewEl = h(ReviewDialog, {
+        key: 'review',
+        t,
+        review,
+        onConfirm: () => void confirmReview(),
+        onCancel: () => {
+          setReview(null)
+          setReviewError(null)
+        },
+        busy: reviewBusy,
+        error: reviewError,
+        confirmString,
+        onConfirmStringChange: setConfirmString,
+      })
+
       const body = []
 
       if (gate === 'loading') {
@@ -1630,139 +2068,62 @@ window.__ModuleLoader__.load({
             allowGlobalInstall: doctor?.features?.globalInstall === true,
           }),
         )
-      } else {
-        const emptyKey = searchMode
-          ? 'state.empty.search'
-          : folder === 'inbox'
-            ? 'state.empty.inbox'
-            : 'state.empty.none'
-
-        const listPane = h(
-          'div',
-          { key: 'list', className: 'aqp-listPane' },
+      } else if (narrow) {
+        body.push(
           h(
             'div',
-            { className: 'aqp-toolbar' },
-            h('input', {
-              className: 'aqp-input aqp-grow',
-              placeholder: t('list.searchPlaceholder'),
-              'aria-label': t('list.search'),
-              value: query,
-              onChange: (event) => setQuery(event.currentTarget.value),
-              onKeyDown: (event) => {
-                if (event.nativeEvent?.isComposing === true || event.isComposing === true) return
-                if (event.key === 'Enter') {
-                  if (query.trim().length === 0) {
-                    setSearchMode(false)
-                  } else {
-                    setSearchMode(true)
-                  }
-                }
-              },
-            }),
+            { key: 'track', className: 'aqp-narrowTrack' },
             h(
-              'button',
-              {
-                type: 'button',
-                className: 'aqp-btn',
-                onClick: () => {
-                  if (query.trim().length === 0) {
-                    setSearchMode(false)
-                    void loadList()
-                    return
-                  }
-                  setSearchMode(true)
-                  void loadList()
+              Layer,
+              { key: 'folders', index: 0, depth },
+              h(FolderScreen, {
+                t,
+                counts,
+                countsLoading,
+                countsError,
+                onOpen: (name) => {
+                  setSearchMode(false)
+                  setQuery('')
+                  setFolder(name)
+                  setMobileLayer('list')
                 },
-              },
-              t('list.search'),
+                onOpenSettings: () => setSettingsOpen(true),
+              }),
             ),
             h(
-              'button',
-              {
-                type: 'button',
-                className: 'aqp-btn',
-                onClick: () => {
-                  setUnreadOnly((value) => !value)
-                },
-                'aria-pressed': unreadOnly ? 'true' : 'false',
-              },
-              t('list.unreadOnly'),
+              Layer,
+              { key: 'list', index: 1, depth },
+              h(LayerHead, {
+                t,
+                title: searchMode ? t('list.search') : t(`folder.${folder}`),
+                onBack: () => setMobileLayer('folders'),
+                trailing: h(ToolbarButton, { onClick: () => void loadList() }, t('action.refresh')),
+              }),
+              listTools,
+              listBody,
             ),
-            h(ToolbarButton, { onClick: () => void loadList() }, t('action.refresh')),
+            h(
+              Layer,
+              { key: 'reader', index: 2, depth },
+              h(LayerHead, {
+                t,
+                title: message?.message?.subject || t(`folder.${folder}`),
+                onBack: () => setMobileLayer('list'),
+              }),
+              readerView(true),
+            ),
+            composerEl === null ? null : h(Layer, { key: 'compose', index: 3, depth }, composerEl),
           ),
-          h(
-            'div',
-            { className: 'aqp-toolbar', style: { paddingTop: 0 } },
-            searchMode
-              ? h(
-                  'select',
-                  { className: 'aqp-select', value: scope, onChange: (event) => { setScope(event.currentTarget.value); }, 'aria-label': t('list.search') },
-                  h('option', { value: 'SEARCH_IN_ALL' }, t('list.scope.all')),
-                  h('option', { value: 'SEARCH_IN_SUBJECT' }, t('list.scope.subject')),
-                  h('option', { value: 'SEARCH_IN_CONTENT' }, t('list.scope.content')),
-                )
-              : null,
-            searchMode
-              ? h(ToolbarButton, { onClick: () => { setSearchMode(false); setQuery('') } }, t('list.clearFilter'))
-              : null,
-            h(ToolbarButton, { onClick: () => setComposer({ mode: 'new' }) }, t('action.send')),
-            folder === 'trash' && !searchMode
-              ? h(ToolbarButton, { onClick: () => void stageDeleteAll(), tone: 'danger' }, t('action.deleteAll'))
-              : null,
-            h('span', { className: 'aqp-grow' }),
-            h('span', { className: 'aqp-muted', style: { fontSize: 12 } }, t('list.count', { count: String(items.length) })),
-          ),
-          listError !== null
-            ? h('p', { key: 'err', className: 'aqp-notice aqp-error', role: 'alert', style: { margin: '0 8px 8px' } }, listError)
-            : null,
-          h(MessageList, {
-            key: 'items',
-            t,
-            items,
-            selectedId,
-            onSelect: (id) => void openMessage(id),
-            onLoadMore: () => void loadList({ cursor: pagination.nextCursor }),
-            hasMore: pagination.hasMore === true && pagination.nextCursor !== undefined,
-            loading: listLoading,
-            emptyKey,
-          }),
         )
-
+        if (settingsEl !== null) body.push(settingsEl)
+        body.push(reviewEl)
+      } else {
+        const listPane = h('div', { key: 'list', className: 'aqp-listPane' }, listTools, listBody)
         const readerPane = h(
           'div',
           { key: 'reader', className: 'aqp-reader' },
-          composer !== null
-            ? h(Composer, {
-                t,
-                mode: composer.mode,
-                message: composer.message ?? null,
-                onCancel: () => setComposer(null),
-                onUpload: uploadFile,
-                onDiscardUpload: discardUpload,
-                busy: reviewBusy,
-                onStage: async (request) => {
-                  await stage({ ...request, kind: 'compose' })
-                },
-              })
-            : messageLoading
-              ? h('div', { className: 'aqp-empty', role: 'status' }, h(Spinner), t('state.loading'))
-              : messageError !== null
-                ? h('div', { className: 'aqp-empty' }, h('div', { className: 'aqp-stack' }, h('p', null, messageError), h(ToolbarButton, { onClick: () => selectedId !== null && void openMessage(selectedId) }, t('error.retry'))))
-                : h(Reader, {
-                    t,
-                    data: message,
-                    busy: reviewBusy,
-                    downloadError,
-                    onReply: (target) => setComposer({ mode: 'reply', message: target }),
-                    onReplyAll: (target) => setComposer({ mode: 'replyAll', message: target }),
-                    onForward: (target) => setComposer({ mode: 'forward', message: target }),
-                    onTrash: (target) => void trashMessage(target),
-                    onDelete: (target) => void deleteMessage(target),
-                    onDownload: (target, attachment) => void download(target, attachment),
-                  }),
+          composerEl === null ? readerView(false) : composerEl,
         )
-
         body.push(
           h(FolderRail, {
             key: 'rail',
@@ -1777,49 +2138,29 @@ window.__ModuleLoader__.load({
           }),
           h('div', { key: 'main', className: 'aqp-main' }, listPane, readerPane),
         )
-
-        if (settingsOpen) {
-          body.push(
-            h(SettingsPopover, {
-              key: 'settings',
-              t,
-              account,
-              skill: doctor?.skill,
-              allowSkillInstall: doctor?.features?.skillInstall === true,
-              cleanupResult,
-              onClose: () => setSettingsOpen(false),
-              onLogout: () => void stageLogout(),
-              onCleanup: () => void stageCleanup(),
-              onInstallSkill: () => void stageInstallSkill(),
-            }),
-          )
-        }
-
-        body.push(
-          h(ReviewDialog, {
-            key: 'review',
-            t,
-            review,
-            onConfirm: () => void confirmReview(),
-            onCancel: () => {
-              setReview(null)
-              setReviewError(null)
-            },
-            busy: reviewBusy,
-            error: reviewError,
-            confirmString,
-            onConfirmStringChange: setConfirmString,
-          }),
-        )
+        if (settingsEl !== null) body.push(settingsEl)
+        body.push(reviewEl)
       }
 
       if (notice !== null) {
-        body.push(h('div', { key: 'notice', className: 'aqp-notice', role: 'status', style: { position: 'absolute', bottom: 8, right: 8, maxWidth: 360 } }, notice))
+        body.push(
+          h(
+            'div',
+            { key: 'notice', className: 'aqp-notice', role: 'status', style: { position: 'absolute', bottom: 8, right: 8, maxWidth: 360 } },
+            notice,
+          ),
+        )
       }
 
       return h(
         'div',
-        { className: 'aqp-root', style: { position: 'relative' } },
+        {
+          ref: rootRef,
+          className: narrow ? 'aqp-root aqp-narrow' : 'aqp-root',
+          'data-narrow': narrow ? 'true' : 'false',
+          style: { position: 'relative' },
+          onKeyDown: onRootKeyDown,
+        },
         body,
       )
     }

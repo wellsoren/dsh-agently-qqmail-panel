@@ -32,12 +32,29 @@
 | 出站文本 | 错误与日志统一经 `redact()`：掩码 token、邮箱本地部分与 home 路径 |
 | 限额 | 插件侧按路由分桶限流（只读 60/min、写 20/min、上传 5/min），超限直接 429，不 spawn CLI |
 
+## 窄屏（手机）布局
+
+面板宽度小于 768px 时（`ResizeObserver` 量面板自身宽度，不看 UA，窄窗口的桌面端同样生效），三栏改为三级下钻：
+
+```
+文件夹（含每箱数量）  →  列表  →  正文
+        ← 返回              ← 返回
+```
+
+三个界面**同时保持挂载**，用 `translateX` 平移切换；返回不清空列表、不重新请求、不丢滚动位置与分页游标。被挡住的层设 `inert` 与 `aria-hidden`，不进入 Tab 顺序与无障碍树。`Escape` 与返回按钮等价（写信 → 关闭，设置 → 关闭，正文 → 列表，列表 → 文件夹）。
+
+正文页避免嵌套滚动：元信息与操作在顶部，附件/链接折叠进 `<details>`，**只有 iframe 自己滚动**，高度撑满剩余空间。输入框在窄屏为 16px（低于此 iOS Safari 聚焦会强制放大页面），触控目标不小于 38–44px，底部留 `env(safe-area-inset-bottom)`。
+
+四个文件夹的数量由 `GET /counts` 提供：CLI 没有计数接口，每箱按 `--limit 50` 取一页来数，超过 50 显示 `50+`。整组结果服务端缓存 `countsCacheMs`（默认 10 分钟），任何写操作后失效；四个调用并发发出。`folderCounts: false` 时该路由返回 `{disabled:true}` 且**不 spawn 任何进程**，文件夹页也就没有数字。
+
 ## 契约补充（实现时新增，均为增量字段）
 
 - `GET /doctor` 额外返回 `ui:{unreadBadge,listPollMs,unreadPollMs}` 与 `features:{globalInstall,skillInstall}`：面板据此决定是否开启未读轮询、是否显示安装按钮。关闭的安装动作不会被渲染成按钮，避免点了才 403。
 - `GET /message` 额外返回 `srcDoc`：已拼好 CSP meta 的完整文档，前端直接写进 `iframe.srcdoc`，避免在浏览器侧拼串。
 - 上传接口返回 `201 {uploads:[{id,sha256,size,displayName}]}`。
 - `attachments/cleanup` 的 ② 只接受 `{confirmToken}`：审阅时刻 `cutoff` 由宿主按令牌记录，最终删除集合始终按该 `cutoff` 重算，客户端无法影响。
+- `GET /counts` 返回 `{folders:{inbox|sent|trash|spam:{count,capped,error?}}, checkedAt}`；单箱失败只把该箱的 `count` 置 `null`，不拖垮整屏。
+- `GET /doctor` 的 `features` 增加 `folderCounts`。
 
 ## 已知限制
 

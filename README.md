@@ -11,6 +11,7 @@ The Host half is the only trust boundary — authentication, validation, sanitiz
 - Write, reply, reply-all, forward, move to trash, delete permanently, empty the trash.
 - Attach files by upload; download attachments through a verified filesystem path.
 - English and Chinese dictionaries; theme colors inherited from the host.
+- A phone layout: below 768px of panel width the three columns become three screens — folders with per-folder counts, then the list, then the message — each with a back control.
 
 ## Review before execute
 
@@ -62,6 +63,8 @@ All keys are optional; defaults shown.
 | `maxRequestBytes` | `2097152` | Business body cap for non-upload routes. |
 | `listPollMs` | `120000` | List refresh interval. |
 | `doctorCacheMs` | `30000` | `/doctor` cache; invalidated on sign-in, sign-out and install. |
+| `countsCacheMs` | `600000` | Folder-count cache. One `+list` call per folder fills it. |
+| `folderCounts` | `true` | Show per-folder counts on the phone folder screen. |
 | `unreadPollMs` | `60000` | Unread poll interval. |
 | `unreadBadge` | `false` | Unread dot on the sidebar icon. |
 | `allowGlobalInstall` | `false` | Enables `POST /install-cli-global`; otherwise `403`. |
@@ -71,6 +74,7 @@ All keys are optional; defaults shown.
 
 - Verified on Linux only; Windows and macOS are untested.
 - Polling only — no real-time push.
+- Folder counts are bounded: the CLI has no count endpoint, so each folder is counted from one page of at most 50 messages and shows `50+` beyond that.
 - No restore from trash (the CLI has no such subcommand).
 - Plain text and Markdown bodies; no rich-text editor.
 - Drafts live in component state and are lost when the panel switches.
