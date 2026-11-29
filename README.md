@@ -99,6 +99,9 @@ All keys are optional; defaults shown.
 - The watch stream dies with sleep, network loss, or an expired grant. The settings card reports the watcher state, and it stops retrying after `watchReconnectMax` instead of looping.
 - The unread dot reflects the real inbox unread count: seeded from the Host when the page loads, adjusted as mail arrives or is read, and re-read after a write and when the tab regains focus.
 - Automated reactions — auto-reply, auto-download, keyword rules — are deliberately out of scope: a mail-triggered action would bypass the review step, and anyone who can send you mail would control the trigger. Use the `agently-mail` skill from an Agent, or a scheduled task.
+- Unread badges follow new mail: the Host drops its counts cache on every new-mail event, so a
+  re-read always answers with a fresh number, and the panel re-reads whenever its data is older
+  than a minute.
 - Unread badges are bounded: the CLI has no count endpoint, so each folder is counted from one page of at most 50 unread messages and shows `50+` beyond that. A folder with nothing unread shows no badge.
 - No restore from trash (the CLI has no such subcommand).
 - Plain text and Markdown bodies; no rich-text editor.

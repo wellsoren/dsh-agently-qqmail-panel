@@ -1662,11 +1662,10 @@ window.__ModuleLoader__.load({
       const rootRef = useRef(null)
       const signals = useMailSignals()
       const seenVersion = useRef(undefined)
-      const countsStale = useRef(false)
       const refreshTimer = useRef(undefined)
       const narrow = useNarrow(rootRef)
       const loadedKey = useRef('')
-      const countsAttempted = useRef(false)
+      const countsFetchedAt = useRef(0)
       const previousNarrow = useRef(false)
       const [mobileLayer, setMobileLayer] = useState('folders')
       const [counts, setCounts] = useState(null)
@@ -1815,6 +1814,7 @@ window.__ModuleLoader__.load({
         setCountsError(null)
         try {
           const payload = await apiRequest(force ? '/counts?refresh=1' : '/counts')
+          countsFetchedAt.current = Date.now()
           setCounts(payload.folders ?? {})
           if (typeof payload.folders?.inbox?.unread === 'number') mailSignals.setUnread(payload.folders.inbox.unread)
         } catch (error) {
@@ -1827,17 +1827,15 @@ window.__ModuleLoader__.load({
         }
       }, [t])
 
-      // Counts cost one CLI call per folder, so they are fetched once when the
-      // folder screen is shown and refreshed only after a write. The latch is
-      // taken only after the feature flag is known: on the first render `doctor`
-      // is still null, and latching there would never retry.
+      // The folder screen re-reads its badges whenever the data could have
+      // moved. The Host drops its counts cache on every new-mail event, so a
+      // re-read is cheap and cannot answer with a stale number.
       useEffect(() => {
         if (!narrow || mobileLayer !== 'folders') return
         if (doctor?.features?.unreadCounts !== true) return
-        if (countsAttempted.current) return
-        countsAttempted.current = true
-        void loadCounts()
-      }, [doctor, loadCounts, mobileLayer, narrow])
+        if (Date.now() - countsFetchedAt.current < 60_000) return
+        void loadCounts(countsFetchedAt.current !== 0)
+      }, [counts, doctor, loadCounts, mobileLayer, narrow])
 
       const scheduleListRefresh = useCallback(() => {
         if (refreshTimer.current !== undefined) clearTimeout(refreshTimer.current)
@@ -1869,22 +1867,11 @@ window.__ModuleLoader__.load({
             ? current
             : { ...current, inbox: { unread: (current.inbox?.unread ?? 0) + count, capped: current.inbox?.capped === true } },
         )
-        countsStale.current = true
         if (!narrow || mobileLayer !== 'folders') scheduleListRefresh()
       }, [mobileLayer, narrow, scheduleListRefresh, signals, t])
 
-      // Returning to the folder screen re-reads unread counts, bypassing the
-      // Host cache, but only when new mail actually arrived.
-      useEffect(() => {
-        if (!narrow || mobileLayer !== 'folders') return
-        if (!countsStale.current) return
-        countsStale.current = false
-        countsAttempted.current = false
-        void loadCounts(true)
-      }, [loadCounts, mobileLayer, narrow])
-
       const refreshCounts = useCallback(() => {
-        countsAttempted.current = false
+        countsFetchedAt.current = 0
         setCounts(null)
         // One cheap inbox-only read keeps the sidebar dot honest after a write.
         void refreshUnreadSignal()

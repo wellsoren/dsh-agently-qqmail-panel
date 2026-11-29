@@ -134,8 +134,12 @@ export async function apply(ctx, rawConfig) {
 
   const table = createRouteTable({ ctx, config, cli, files, confirm, logger, environment, watcher })
 
-  // A new message invalidates that folder's cached page immediately.
-  watcher.onEvent = (event) => table.cache.invalidateTag(`dir:${event.dir}`)
+  // A new message invalidates that folder's cached page and the unread counts:
+  // a ten-minute counts cache would otherwise keep serving the old badge.
+  watcher.onEvent = (event) => {
+    table.cache.invalidateTag(`dir:${event.dir}`)
+    table.cache.invalidateTag('counts')
+  }
 
   for (const route of table.routes) {
     ctx.connection.fetch.register({
