@@ -98,6 +98,14 @@ window.__ModuleLoader__.load({
       'state.uploadFailed': '附件上传失败',
       'state.imageBlocked': '图片已被拦截（不加载远程图片）',
       'state.attachments.cleaned': '已清理 {removed} 项，释放 {freed}',
+      'state.newMail': '{count} 封新邮件',
+      'settings.watch': '推送监听',
+      'watch.state.running': '监听中',
+      'watch.state.starting': '连接中',
+      'watch.state.stopped': '已停止',
+      'watch.state.unauthorized': '授权失效',
+      'watch.state.unavailable': '未找到 CLI',
+      'watch.state.failed': '已断开',
       'state.noAttachments': '没有附件',
       'state.links': '正文中的链接',
       'state.attachmentsTitle': '附件',
@@ -251,6 +259,14 @@ window.__ModuleLoader__.load({
       'state.uploadFailed': 'The attachment could not be uploaded',
       'state.imageBlocked': 'Image blocked (remote images never load)',
       'state.attachments.cleaned': 'Cleaned {removed} items, freed {freed}',
+      'state.newMail': '{count} new messages',
+      'settings.watch': 'New-mail watch',
+      'watch.state.running': 'Listening',
+      'watch.state.starting': 'Connecting',
+      'watch.state.stopped': 'Stopped',
+      'watch.state.unauthorized': 'Authorization expired',
+      'watch.state.unavailable': 'CLI not found',
+      'watch.state.failed': 'Disconnected',
       'state.noAttachments': 'No attachments',
       'state.links': 'Links in the body',
       'state.attachmentsTitle': 'Attachments',
@@ -397,6 +413,7 @@ window.__ModuleLoader__.load({
 .aqp-folderRow:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.1))}
 .aqp-folderRow:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:-2px}
 .aqp-count{flex:none;opacity:.62;font-size:13px;font-variant-numeric:tabular-nums}
+.aqp-iconDot{position:absolute;top:-1px;right:-1px;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-business-primary,#4d6bfe);box-shadow:0 0 0 2px var(--dsw-specific-sidebar-fill,transparent)}
 .aqp-unread{flex:none;min-width:20px;text-align:right;font-size:13px;font-weight:600;color:var(--dsw-alias-state-business-primary,#4d6bfe);font-variant-numeric:tabular-nums}
 .aqp-chevron{flex:none;opacity:.4;font-size:18px}
 .aqp-readerColumn{display:flex;flex-direction:column;flex:1;min-height:0}
@@ -502,13 +519,63 @@ window.__ModuleLoader__.load({
       return payload
     }
 
+    // -------------------------------------------------------- new-mail signals
+    // Shared between the sidebar icon and the panel: the icon must show an
+    // unread dot even when the panel has never been opened.
+    function createMailSignals() {
+      let snapshot = { pending: 0, watchState: undefined, version: 0, batch: [] }
+      const listeners = new Set()
+      const emit = () => {
+        for (const listener of listeners) listener(snapshot)
+      }
+      return {
+        get: () => snapshot,
+        subscribe(listener) {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+        setWatchState(state) {
+          if (snapshot.watchState === state) return
+          snapshot = { ...snapshot, watchState: state }
+          emit()
+        },
+        push(events) {
+          if (!Array.isArray(events) || events.length === 0) return
+          snapshot = { ...snapshot, pending: snapshot.pending + events.length, version: snapshot.version + 1, batch: events }
+          emit()
+        },
+        clearPending() {
+          if (snapshot.pending === 0) return
+          snapshot = { ...snapshot, pending: 0 }
+          emit()
+        },
+      }
+    }
+
+    const mailSignals = createMailSignals()
+    /** Fixed cadence for the local event poll; it never spawns a CLI process. */
+    const EVENT_POLL_MS = 3000
+    /** Set once in apply so the icon can localize without slot props. */
+    let panelText = (key) => key
+
+    function useMailSignals() {
+      const [snapshot, setSnapshot] = useState(() => mailSignals.get())
+      useEffect(() => mailSignals.subscribe(setSnapshot), [])
+      return snapshot
+    }
+
     // ------------------------------------------------------------- components
     function Spinner() {
       return h('span', { className: 'aqp-spin', 'aria-hidden': 'true' })
     }
 
     function MailIcon({ size = 18, active }) {
+      const signals = useMailSignals()
+      const unread = signals.pending > 0
       return h(
+        'span',
+        { style: { position: 'relative', display: 'inline-flex' } },
+        h(
         'svg',
         {
           width: size,
@@ -526,6 +593,8 @@ window.__ModuleLoader__.load({
         h('rect', { x: 2.75, y: 4.75, width: 18.5, height: 14.5, rx: 2.75 }),
         h('path', { d: 'M3.2 6.4 11.06 12.1a1.6 1.6 0 0 0 1.88 0L20.8 6.4' }),
         active ? h('path', { d: 'M7.1 17.6h6.4' }) : null,
+        ),
+        unread ? h('span', { className: 'aqp-iconDot', role: 'img', 'aria-label': panelText('panel.unread') }) : null,
       )
     }
 
@@ -660,7 +729,7 @@ window.__ModuleLoader__.load({
     /** The permissions worth naming, in the order a reader expects them. */
     const SCOPE_ORDER = ['mail:read', 'mail:send', 'mail:delete', 'alias:read']
 
-    function SettingsPopover({ t, account, skill, onClose, onLogout, onCleanup, onInstallSkill, allowSkillInstall, cleanupResult }) {
+    function SettingsPopover({ t, account, skill, watchState, onClose, onLogout, onCleanup, onInstallSkill, allowSkillInstall, cleanupResult }) {
       const ref = useRef(null)
       useEffect(() => {
         const onKey = (event) => {
@@ -717,6 +786,16 @@ window.__ModuleLoader__.load({
             ),
           )
         }
+      }
+      if (watchState !== undefined) {
+        rows.push(
+          h(
+            'div',
+            { key: 'watch', className: 'aqp-row' },
+            h('span', { className: 'aqp-rowKey' }, t('settings.watch')),
+            h('span', { className: 'aqp-rowValue', role: 'status' }, t(`watch.state.${watchState}`)),
+          ),
+        )
       }
       const skillLine = h(
         'p',
@@ -1490,6 +1569,10 @@ window.__ModuleLoader__.load({
       const [unreadOnly, setUnreadOnly] = useState(false)
       const abortRef = useRef(null)
       const rootRef = useRef(null)
+      const signals = useMailSignals()
+      const seenVersion = useRef(undefined)
+      const countsStale = useRef(false)
+      const refreshTimer = useRef(undefined)
       const narrow = useNarrow(rootRef)
       const loadedKey = useRef('')
       const countsAttempted = useRef(false)
@@ -1633,11 +1716,11 @@ window.__ModuleLoader__.load({
         if (narrow && !was) setMobileLayer(selectedId !== null ? 'reader' : 'folders')
       }, [narrow, selectedId])
 
-      const loadCounts = useCallback(async () => {
+      const loadCounts = useCallback(async (force = false) => {
         setCountsLoading(true)
         setCountsError(null)
         try {
-          const payload = await apiRequest('/counts')
+          const payload = await apiRequest(force ? '/counts?refresh=1' : '/counts')
           setCounts(payload.folders ?? {})
         } catch (error) {
           // A Host from before this route existed simply has no counts; that is
@@ -1660,6 +1743,58 @@ window.__ModuleLoader__.load({
         countsAttempted.current = true
         void loadCounts()
       }, [doctor, loadCounts, mobileLayer, narrow])
+
+      const scheduleListRefresh = useCallback(() => {
+        if (refreshTimer.current !== undefined) clearTimeout(refreshTimer.current)
+        refreshTimer.current = setTimeout(() => {
+          refreshTimer.current = undefined
+          void loadList()
+        }, 1500)
+      }, [loadList])
+
+      useEffect(
+        () => () => {
+          if (refreshTimer.current !== undefined) clearTimeout(refreshTimer.current)
+        },
+        [],
+      )
+
+      // A new-mail batch from the watcher: announce it, nudge the inbox badge,
+      // and refresh the list only when the list is the thing on screen.
+      useEffect(() => {
+        if (seenVersion.current === signals.version) return
+        const firstObservation = seenVersion.current === undefined
+        seenVersion.current = signals.version
+        if (firstObservation) return
+        const count = Array.isArray(signals.batch) ? signals.batch.length : 0
+        if (count === 0) return
+        setNotice(t('state.newMail', { count: String(count) }))
+        setCounts((current) =>
+          current === null || current === undefined
+            ? current
+            : { ...current, inbox: { unread: (current.inbox?.unread ?? 0) + count, capped: current.inbox?.capped === true } },
+        )
+        countsStale.current = true
+        if (!narrow || mobileLayer !== 'folders') scheduleListRefresh()
+      }, [mobileLayer, narrow, scheduleListRefresh, signals, t])
+
+      // Reading the inbox acknowledges the dot.
+      useEffect(() => {
+        if (gate !== 'ready' || folder !== 'inbox') return
+        if (narrow && mobileLayer === 'folders') return
+        if (signals.pending === 0) return
+        mailSignals.clearPending()
+      }, [folder, gate, mobileLayer, narrow, signals.pending])
+
+      // Returning to the folder screen re-reads unread counts, bypassing the
+      // Host cache, but only when new mail actually arrived.
+      useEffect(() => {
+        if (!narrow || mobileLayer !== 'folders') return
+        if (!countsStale.current) return
+        countsStale.current = false
+        countsAttempted.current = false
+        void loadCounts(true)
+      }, [loadCounts, mobileLayer, narrow])
 
       const refreshCounts = useCallback(() => {
         countsAttempted.current = false
@@ -2078,6 +2213,7 @@ window.__ModuleLoader__.load({
             t,
             account,
             skill: doctor?.skill,
+            watchState: signals.watchState ?? doctor?.watch?.state ?? 'stopped',
             allowSkillInstall: doctor?.features?.skillInstall === true,
             cleanupResult,
             onClose: () => setSettingsOpen(false),
@@ -2224,6 +2360,41 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         const t = ctx.locale.bind(NS)
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), `${NS}: dictionaries`)
+
+        panelText = t
+
+        // One poller for the whole client half, independent of whether a panel
+        // is mounted: the sidebar icon has to light up while the panel is shut.
+        ctx.effect(() => {
+          if (typeof document === 'undefined' || typeof window === 'undefined') return () => {}
+          let cancelled = false
+          let timer
+          let seq = 0
+          const tick = async () => {
+            if (cancelled) return
+            if (document.visibilityState === 'visible') {
+              try {
+                const payload = await apiRequest(`/events?since=${seq}`)
+                if (!cancelled && payload !== null && typeof payload === 'object') {
+                  const next = Number(payload.seq)
+                  if (Number.isFinite(next)) seq = next
+                  mailSignals.setWatchState(typeof payload.watch?.state === 'string' ? payload.watch.state : 'stopped')
+                  const fresh = Array.isArray(payload.events) ? payload.events : []
+                  mailSignals.push(fresh.filter((event) => event !== null && typeof event === 'object' && event.dir === 'inbox'))
+                }
+              } catch {
+                // A Host without the route, or a transient failure: retry on the
+                // next tick and say nothing to the reader.
+              }
+            }
+            if (!cancelled) timer = setTimeout(tick, EVENT_POLL_MS)
+          }
+          timer = setTimeout(tick, EVENT_POLL_MS)
+          return () => {
+            cancelled = true
+            clearTimeout(timer)
+          }
+        }, `${NS}: new-mail polling`)
 
         ctx.effect(() => {
           const tagId = `${NS}/panel.css`

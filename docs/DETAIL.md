@@ -53,6 +53,22 @@
 
 文件夹页标题用 `panel.brand`（QQ Agent Mail）；侧边栏图标标签仍用 `panel.title`（邮箱 / Mail），因为导航行宽度有限，且它与其它面板名并列时更短更好读。
 
+## 新邮件推送（`+watch`）
+
+Host 内常驻**一个** `message +watch --msg-format event` 进程（`watch: true`，默认开）。三条不可让步的约束：
+
+1. **只用 `event` 模式。** 它输出 `{dir, message_id, occurred_at}`，没有任何邮件内容；正文永远只能经 `/message` 的清洗链路进入浏览器。实测事件格式就是这么一行 NDJSON。
+2. **只用 `stdout: 'pipe'`。** 收集模式（collect）会为长驻进程持续写 spill 文件，永不回收；这里逐行解析原始流，并限制单行 64 KB。
+3. **单例 + 可终止 + 有状态。** 不再需要"每个标签页一个监听"；插件卸载 `terminate()`；异常退出按 1s→2s→5s→15s→30s→60s 退避重启，连续 `watchReconnectMax` 次后置 `failed` 并停止——否则会得到"以为在监听、其实早已断开"的假象。退出码 3（授权失效）直接置 `unauthorized`，不重启。
+
+事件只进环形缓冲（`watchBufferSize`），`GET /events?since=<seq>` 本地返回增量：**不 spawn CLI、不耗 API 配额**，所以客户端可以每 3 秒轮询一次（`EVENT_POLL_MS`）。客户端侧：
+
+- 收到收件箱事件 → 提示条「N 封新邮件」+ 文件夹徽标本地 +N（下次进入文件夹页时用 `/counts?refresh=1` 校正）+ 列表防抖刷新 1.5s；
+- 侧边栏图标的未读点由**模块级共享 store**驱动，独立于面板是否挂载——否则面板没打开就永远不亮；
+- 打开收件箱即清除未读点；只反映插件运行期间的到达，不回溯激活前的未读。
+
+自动化（自动回复/自动下载/关键词规则）**有意不做在插件里**：邮件内容一旦能触发写操作，就绕开了两段式审阅，且任何能给你发信的人都能控制触发器。这类流程交给 Agent：实时用 `+watch` 后台任务，非实时用定时任务。
+
 ## 契约补充（实现时新增，均为增量字段）
 
 - `GET /doctor` 额外返回 `ui:{unreadBadge,listPollMs,unreadPollMs}` 与 `features:{globalInstall,skillInstall}`：面板据此决定是否开启未读轮询、是否显示安装按钮。关闭的安装动作不会被渲染成按钮，避免点了才 403。
@@ -60,7 +76,8 @@
 - 上传接口返回 `201 {uploads:[{id,sha256,size,displayName}]}`。
 - `attachments/cleanup` 的 ② 只接受 `{confirmToken}`：审阅时刻 `cutoff` 由宿主按令牌记录，最终删除集合始终按该 `cutoff` 重算，客户端无法影响。
 - `GET /counts` 返回 `{folders:{inbox|sent|trash|spam:{unread,capped,error?}}, checkedAt}`；单箱失败只把该箱的 `unread` 置 `null`（该行不显示徽标），不拖垮整屏。
-- `GET /doctor` 的 `features` 增加 `unreadCounts`。
+- `GET /doctor` 的 `features` 增加 `unreadCounts`；`doctor.watch` 返回 `{state, lastEventAt, restarts, error?}`。
+- `GET /events?since=<n>` 返回 `{seq, events:[{seq,dir,id,at}], watch}`；`since` 非负整数，否则 400。
 
 ## 已知限制
 

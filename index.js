@@ -14,6 +14,7 @@ import { CliRunner } from './lib/cli.js'
 import { ConfirmStore } from './lib/confirm.js'
 import { FileStore } from './lib/files.js'
 import { createRouteTable } from './lib/routes.js'
+import { MailWatcher } from './lib/watch.js'
 import { redact } from './lib/redact.js'
 
 export const name = 'agently-qqmail-panel'
@@ -59,6 +60,9 @@ export function resolveConfig(ctx, raw = {}) {
     doctorCacheMs: asPositiveInt(raw.doctorCacheMs, 30_000, 0),
     countsCacheMs: asPositiveInt(raw.countsCacheMs, 600_000, 0),
     unreadCounts: raw.unreadCounts !== false && raw.folderCounts !== false,
+    watch: raw.watch !== false,
+    watchBufferSize: asPositiveInt(raw.watchBufferSize, 50, 1),
+    watchReconnectMax: asPositiveInt(raw.watchReconnectMax, 6, 0),
     unreadPollMs: asPositiveInt(raw.unreadPollMs, 60_000, 5000),
     unreadBadge: raw.unreadBadge === true,
     allowGlobalInstall: raw.allowGlobalInstall === true,
@@ -122,10 +126,11 @@ export async function apply(ctx, rawConfig) {
 
   await files.init()
 
+  const watcher = new MailWatcher({ ctx, config, cli, logger })
   const environment = buildEnvironment()
   environment.dshHome = typeof ctx.dshHomePath === 'function' ? ctx.dshHomePath() : environment.dshHome
 
-  const table = createRouteTable({ ctx, config, cli, files, confirm, logger, environment })
+  const table = createRouteTable({ ctx, config, cli, files, confirm, logger, environment, watcher })
 
   for (const route of table.routes) {
     ctx.connection.fetch.register({
@@ -135,6 +140,10 @@ export async function apply(ctx, rawConfig) {
       fetch: route.fetch,
     })
   }
+
+  // Always-on by default: a panel that only listens while open could not show an
+  // unread dot, and the stream costs nothing while the mailbox is quiet.
+  watcher.start()
 
   // Startup sweep: leftover staging directories and stale download sandboxes.
   void (async () => {
@@ -162,6 +171,7 @@ export async function apply(ctx, rawConfig) {
     return () => {
       clearInterval(timer)
       confirm.clear()
+      watcher.dispose()
       const login = table.loginState
       if (login.controller !== undefined) login.controller.abort()
       login.handle?.terminate?.()

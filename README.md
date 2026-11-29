@@ -11,6 +11,7 @@ The Host half is the only trust boundary — authentication, validation, sanitiz
 - Write, reply, reply-all, forward, move to trash, delete permanently, empty the trash.
 - Attach files by upload; download attachments through a verified filesystem path.
 - English and Chinese dictionaries; theme colors inherited from the host.
+- New-mail push: one `message +watch` stream stays alive in the Host, the panel polls a local buffer, and the sidebar icon shows an unread dot. Only `{dir, message_id, occurred_at}` crosses that channel — never a body.
 - A phone layout: below 768px of panel width the three columns become three screens — folders with unread badges, then the list, then the message — each with a back control.
 
 ## Review before execute
@@ -65,6 +66,9 @@ All keys are optional; defaults shown.
 | `doctorCacheMs` | `30000` | `/doctor` cache; invalidated on sign-in, sign-out and install. |
 | `countsCacheMs` | `600000` | Unread-badge cache. One `+list` call per folder fills it. |
 | `unreadCounts` | `true` | Show unread badges on the phone folder screen. |
+| `watch` | `true` | Keep the new-mail stream alive while the plugin is active. |
+| `watchBufferSize` | `50` | Events retained for a panel that opens later. |
+| `watchReconnectMax` | `6` | Restarts before the watcher reports `failed` and stops. |
 | `unreadPollMs` | `60000` | Unread poll interval. |
 | `unreadBadge` | `false` | Unread dot on the sidebar icon. |
 | `allowGlobalInstall` | `false` | Enables `POST /install-cli-global`; otherwise `403`. |
@@ -74,6 +78,9 @@ All keys are optional; defaults shown.
 
 - Verified on Linux only; Windows and macOS are untested.
 - Polling only — no real-time push.
+- The watch stream dies with sleep, network loss, or an expired grant. The settings card reports the watcher state, and it stops retrying after `watchReconnectMax` instead of looping.
+- The unread dot covers arrivals while the plugin runs; unread mail that predates activation is not backfilled.
+- Automated reactions — auto-reply, auto-download, keyword rules — are deliberately out of scope: a mail-triggered action would bypass the review step, and anyone who can send you mail would control the trigger. Use the `agently-mail` skill from an Agent, or a scheduled task.
 - Unread badges are bounded: the CLI has no count endpoint, so each folder is counted from one page of at most 50 unread messages and shows `50+` beyond that. A folder with nothing unread shows no badge.
 - No restore from trash (the CLI has no such subcommand).
 - Plain text and Markdown bodies; no rich-text editor.
