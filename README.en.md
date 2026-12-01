@@ -104,7 +104,7 @@ All keys are optional; defaults shown.
 pnpm install
 ```
 
-The self-test suite — 75 checks over digests, exit codes, sanitizing, file names and routes — is kept
+The self-test suite — 76 checks over digests, exit codes, sanitizing, file names and routes — is kept
 out of this repository and runs locally as `node test/run.mjs`.
 
 Verified against a live mailbox: `--version`/`auth status`/`+me`/`+list`/`+read` normalization, the
