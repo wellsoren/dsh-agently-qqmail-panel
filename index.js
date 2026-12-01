@@ -58,7 +58,12 @@ export function resolveConfig(ctx, raw = {}) {
     maxRequestBytes: asPositiveInt(raw.maxRequestBytes, 2_097_152, 1024),
     listPollMs: asPositiveInt(raw.listPollMs, 120_000, 5000),
     listCacheMs: asPositiveInt(raw.listCacheMs, 60_000, 0),
-    prefetchFolders: raw.prefetchFolders !== false,
+    // Prefetching three folders costs three of the ten requests the account
+    // allows per minute; opt in only when the account has spare quota.
+    prefetchFolders: raw.prefetchFolders === true,
+    upstreamRequestsPerMinute: asPositiveInt(raw.upstreamRequestsPerMinute, 8),
+    upstreamRequestsPerHour: asPositiveInt(raw.upstreamRequestsPerHour, 80),
+    upstreamMaxWaitMs: asPositiveInt(raw.upstreamMaxWaitMs, 15_000, 1000),
     doctorCacheMs: asPositiveInt(raw.doctorCacheMs, 30_000, 0),
     countsCacheMs: asPositiveInt(raw.countsCacheMs, 600_000, 0),
     unreadCounts: raw.unreadCounts !== false && raw.folderCounts !== false,

@@ -649,8 +649,17 @@ window.__ModuleLoader__.load({
 
     const mailSignals = createMailSignals()
 
-    /** Re-read the authoritative inbox unread count for the sidebar dot. */
-    async function refreshUnreadSignal() {
+    /** Last time the authoritative inbox count was read, to keep tab focus cheap. */
+    let unreadFetchedAt = 0
+    /**
+     * Re-read the authoritative inbox unread count for the sidebar dot.
+     * Every visibility change used to spend a request; a minute of throttling
+     * keeps a tab-switching user from eating the ten-per-minute account budget.
+     */
+    async function refreshUnreadSignal(force = false) {
+      const now = Date.now()
+      if (!force && now - unreadFetchedAt < 60_000) return
+      unreadFetchedAt = now
       try {
         const payload = await apiRequest('/counts?only=inbox')
         const unread = payload?.folders?.inbox?.unread
@@ -2120,6 +2129,7 @@ window.__ModuleLoader__.load({
         try {
           const payload = await apiRequest(force ? '/counts?refresh=1' : '/counts')
           countsFetchedAt.current = Date.now()
+          unreadFetchedAt = countsFetchedAt.current
           setCounts(payload.folders ?? {})
           if (typeof payload.folders?.inbox?.unread === 'number') mailSignals.setUnread(payload.folders.inbox.unread)
         } catch (error) {
@@ -2134,12 +2144,15 @@ window.__ModuleLoader__.load({
 
       // The folder screen re-reads its badges whenever the data could have
       // moved. The Host drops its counts cache on every new-mail event, so a
-      // re-read is cheap and cannot answer with a stale number.
+      // re-read is cheap and cannot answer with a stale number. Ten minutes,
+      // not one: a four-folder refresh costs four of the ten requests the
+      // account permits per minute.
+      const COUNTS_REFRESH_MS = 10 * 60_000
       useEffect(() => {
         if (!narrow || mobileLayer !== 'folders') return
         if (doctor?.features?.unreadCounts !== true) return
-        if (Date.now() - countsFetchedAt.current < 60_000) return
-        void loadCounts(countsFetchedAt.current !== 0)
+        if (Date.now() - countsFetchedAt.current < COUNTS_REFRESH_MS) return
+        void loadCounts(false)
       }, [counts, doctor, loadCounts, mobileLayer, narrow])
 
       const scheduleListRefresh = useCallback(() => {
@@ -2787,11 +2800,11 @@ window.__ModuleLoader__.load({
           let timer
           let seq = 0
           // The dot must reflect unread mail that existed before this page load,
-          // not only mail that arrives while the page is open.
+          // not only mail that arrives while the page is open. This is the only
+          // count read on page load: warming the inbox list as well would spend
+          // two of the ten requests the account allows per minute before the
+          // panel is even opened.
           void refreshUnreadSignal()
-          // One round trip (~1.5s) is what opening the panel otherwise waits for.
-          // Warming it here makes the first open instant; the Host caches it.
-          void apiRequest('/list?dir=inbox&limit=20').catch(() => {})
           const onVisibility = () => {
             if (document.visibilityState === 'visible') void refreshUnreadSignal()
           }

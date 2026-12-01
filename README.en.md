@@ -38,7 +38,7 @@ A token is **not** proof that a human is present — an Agent running as the sam
 | Rendering | `iframe sandbox=""` (no scripts, no forms) with a CSP `meta` at the top of the `srcdoc`; remote images never load, and each `<img>` becomes a placeholder carrying its alt text. |
 | Attachments | Each download lands in a fresh empty subdirectory; the Host checks `lstat`, `realpath` and the parent directory before returning any bytes. A suspicious product is renamed into `quarantine/`, never deleted in place. |
 | Egress text | Every error and log line goes through `redact()`: tokens, mailbox local parts and home paths are masked. |
-| Quotas | Per-route buckets (reads 60/min, writes 20/min, uploads 5/min and 2 concurrent) answer `429` **without spawning the CLI**. |
+| Quotas | Per-route buckets (reads 60/min, writes 20/min, uploads 5/min and 2 concurrent) answer `429` **without spawning the CLI**. Every real CLI call also shares an upstream budget (default 8/min, 80/hour) and waits instead of exhausting the account quota. |
 
 ## Requirements
 
@@ -67,11 +67,14 @@ All keys are optional; defaults shown.
 | `maxRequestBytes` | `2097152` | Business body cap for non-upload routes. |
 | `listPollMs` | `120000` | List refresh interval. |
 | `listCacheMs` | `60000` | How long one folder page stays warm. A new message invalidates its folder immediately. |
-| `prefetchFolders` | `true` | Warm the other three folders in the background so switching costs nothing. |
+| `prefetchFolders` | `false` | Warm the other three folders in the background; costs three extra API calls per entry, off by default. |
 | `doctorCacheMs` | `30000` | `/doctor` cache; invalidated on sign-in, sign-out and install. |
 | `countsCacheMs` | `600000` | Unread cache for the folder badges and the sidebar dot. One `+list` call per folder; `?only=inbox` needs just one. |
 | `unreadCounts` | `true` | Show unread badges on the phone folder screen. |
-| `watch` | `true` | Keep the new-mail stream alive while the plugin is active. |
+| `upstreamRequestsPerMinute` | `8` | Plugin-side cap on upstream requests per minute; the account allows 10, reserving room for the watcher and bursts. |
+| `upstreamRequestsPerHour` | `80` | Plugin-side cap on upstream requests per hour; the account allows 200, reserving room for the watcher long poll. |
+| `upstreamMaxWaitMs` | `15000` | Longest time a request may wait for quota; beyond that it returns 429 with an accurate `Retry-After`. |
+| `watch` | `true` | Keep the new-mail stream alive while the plugin is active; its long poll spends quota, so set it to `false` on a tight account. |
 | `watchBufferSize` | `50` | Events retained for a panel that opens later. |
 | `watchReconnectMax` | `6` | Restarts before the watcher reports `failed` and stops. |
 | `unreadPollMs` | `60000` | Unread poll interval. |
@@ -88,7 +91,7 @@ All keys are optional; defaults shown.
 - Automated reactions — auto-reply, auto-download, keyword rules — are deliberately out of scope: a mail-triggered action would bypass the review step, and anyone who can send you mail would control the trigger. Use the `agently-mail` skill from an Agent, or a scheduled task.
 - Unread badges follow new mail: the Host drops its counts cache on every new-mail event, so a
   re-read always answers with a fresh number, and the panel re-reads whenever its data is older
-  than a minute.
+  than ten minutes.
 - Unread badges are bounded: the CLI has no count endpoint, so each folder is counted from one page of at most 50 unread messages and shows `50+` beyond that. A folder with nothing unread shows no badge.
 - No restore from trash (the CLI has no such subcommand).
 - Plain text and Markdown bodies; no rich-text editor.
@@ -101,7 +104,7 @@ All keys are optional; defaults shown.
 pnpm install
 ```
 
-The self-test suite — 69 checks over digests, exit codes, sanitizing, file names and routes — is kept
+The self-test suite — 74 checks over digests, exit codes, sanitizing, file names and routes — is kept
 out of this repository and runs locally as `node test/run.mjs`.
 
 Verified against a live mailbox: `--version`/`auth status`/`+me`/`+list`/`+read` normalization, the
