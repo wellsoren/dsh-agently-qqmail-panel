@@ -59,7 +59,7 @@ Host 内常驻**一个** `message +watch --msg-format event` 进程（`watch: tr
 
 1. **只用 `event` 模式。** 它输出 `{dir, message_id, occurred_at}`，没有任何邮件内容；正文永远只能经 `/message` 的清洗链路进入浏览器。实测事件格式就是这么一行 NDJSON。
 2. **只用 `stdout: 'pipe'`。** 收集模式（collect）会为长驻进程持续写 spill 文件，永不回收；这里逐行解析原始流，并限制单行 64 KB。
-3. **单例 + 可终止 + 有状态。** 不再需要"每个标签页一个监听"；插件卸载 `terminate()`；异常退出按 1s→2s→5s→15s→30s→60s 退避重启，连续 `watchReconnectMax` 次后置 `failed` 并停止——否则会得到"以为在监听、其实早已断开"的假象。退出码 3（授权失效）直接置 `unauthorized`，不重启。
+3. **单例 + 可终止 + 有状态。** 不再需要"每个标签页一个监听"；插件卸载 `terminate()`；异常退出按 1s→2s→5s→15s→30s→60s 退避重启，连续 `watchReconnectMax` 次后置 `failed` 并停止——否则会得到"以为在监听、其实早已断开"的假象。退出码 3（授权失效）直接置 `unauthorized`，不重启；退出码 7（限频）直接置 `failed` 并提示 `rate limited; watcher stopped`，绝不继续尝试——watch 自身的长轮询也是 API 请求，继续重试只会让面板没有配额读信。
 
 事件只进环形缓冲（`watchBufferSize`），`GET /events?since=<seq>` 本地返回增量：**不 spawn CLI、不耗 API 配额**，所以客户端可以每 3 秒轮询一次（`EVENT_POLL_MS`）。客户端侧：
 

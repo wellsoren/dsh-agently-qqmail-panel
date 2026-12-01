@@ -86,7 +86,7 @@ All keys are optional; defaults shown.
 
 - Verified on Linux only; Windows and macOS are untested.
 - Polling only — no real-time push.
-- The watch stream dies with sleep, network loss, or an expired grant. The settings card reports the watcher state, and it stops retrying after `watchReconnectMax` instead of looping.
+- The watch stream dies with sleep, network loss, or an expired grant. The settings card reports the watcher state, and it stops retrying after `watchReconnectMax` instead of looping. A rate limit (exit 7) stops it immediately so it cannot compete with the panel for quota; reload the plugin after the quota recovers to restart it.
 - The unread dot reflects the real inbox unread count: seeded from the Host when the page loads, adjusted as mail arrives or is read, and re-read after a write and when the tab regains focus.
 - Automated reactions — auto-reply, auto-download, keyword rules — are deliberately out of scope: a mail-triggered action would bypass the review step, and anyone who can send you mail would control the trigger. Use the `agently-mail` skill from an Agent, or a scheduled task.
 - Unread badges follow new mail: the Host drops its counts cache on every new-mail event, so a
@@ -104,7 +104,7 @@ All keys are optional; defaults shown.
 pnpm install
 ```
 
-The self-test suite — 74 checks over digests, exit codes, sanitizing, file names and routes — is kept
+The self-test suite — 75 checks over digests, exit codes, sanitizing, file names and routes — is kept
 out of this repository and runs locally as `node test/run.mjs`.
 
 Verified against a live mailbox: `--version`/`auth status`/`+me`/`+list`/`+read` normalization, the
