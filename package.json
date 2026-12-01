@@ -1,6 +1,6 @@
 {
   "name": "dsh-agently-qqmail-panel",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Agent Mail panel for DeepSeek Harness: a self-contained sidebar mailbox panel backed by @tencent-qqmail/agently-cli, with review-before-execute confirmation, HTML sanitizing and sandboxed rendering.",
   "type": "module",
   "main": "./index.js",
