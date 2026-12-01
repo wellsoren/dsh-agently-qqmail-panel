@@ -37,7 +37,7 @@
 面板宽度小于 768px 时（`ResizeObserver` 量面板自身宽度，不看 UA，窄窗口的桌面端同样生效），三栏改为三级下钻：
 
 ```
-文件夹（含每箱数量）  →  列表  →  正文
+文件夹（只显示收件箱未读数）  →  列表  →  正文
         ← 返回              ← 返回
 ```
 
@@ -45,7 +45,7 @@
 
 正文页避免嵌套滚动：元信息与操作在顶部，附件/链接折叠进 `<details>`，**只有 iframe 自己滚动**，高度撑满剩余空间。输入框在窄屏为 16px（低于此 iOS Safari 聚焦会强制放大页面），触控目标不小于 38–44px，底部留 `env(safe-area-inset-bottom)`。
 
-文件夹后只显示**未读**数量：`GET /counts` 每箱用 `+list --is-unread --limit 50` 数一页，超过 50 显示 `50+`，**没有未读就完全不显示**（一排 0 是噪音）。CLI 没有计数接口，所以这是四箱子集里最省又能说明问题的数字。每个文件夹单独缓存（`countsCacheMs`，默认 10 分钟），`?only=inbox` 预热的那一份会被完整角标请求复用；**写操作与每一条新邮件事件都会失效它**——否则新到的邮件会被 10 分钟缓存挡在外面，徽标停在旧数字上。失败结果不缓存：一次 429 不会让角标空白十分钟。客户端不再「取一次就锁死」，而是数据超过十分钟才重读；面板在线时收到事件还会先本地 +N 立即给出反馈。四个调用并发发出（实测冷启动约 2s，热路径 1ms）。`unreadCounts: false` 时该路由返回 `{disabled:true}` 且**不 spawn 任何进程**，文件夹页也就没有徽标。
+文件夹页只检查**收件箱**未读数：`GET /counts` 只对收件箱执行一次 `+list --is-unread --limit 50`，超过 50 显示 `50+`，没有未读就不显示角标。`已发送/回收站/垃圾邮件` **不检查未读数**；只有用户打开对应文件夹时才请求列表。收件箱结果服务端缓存 `countsCacheMs`（默认 10 分钟），**写操作与每一条新邮件事件都会失效它**；失败结果不缓存，一次 429 不会让角标空白十分钟。客户端数据超过十分钟才重读；面板在线时收到事件会先本地 +N 立即给出反馈。`unreadCounts: false` 时该路由返回 `{disabled:true}` 且**不 spawn 任何进程**，文件夹页也就没有角标。
 
 ## 文案与本地化
 
@@ -77,12 +77,11 @@ Host 内常驻**一个** `message +watch --msg-format event` 进程（`watch: tr
 |---|---|
 | 列表页缓存 `listCacheMs`（默认 60s） | 回访同一文件夹 0 ms |
 | 打开面板时才请求收件箱列表 | 页面加载省 1 次调用；首次打开面板 1.5–3 s，之后缓存 0 ms |
-| 后台预取其余三箱（`prefetchFolders`，默认关，2 分钟节流） | 切箱 0–1 ms；代价是每次进邮箱后台 3 次调用，会吃掉账号 10 次/分钟配额的三成 |
 | `/doctor` 两个本地探测并发 + 版本字符串缓存 | 247 ms → 一次探测的时间 |
 | watcher 事件按目录失效缓存 | 新邮件不会被 60s 缓存挡在门外 |
 | 骨架行 + 列表页内刷新只转小圈 | 冷路径（1.5–3s）不再像卡死 |
 
-冷路径无法消除：一次列表就是一个来回。默认不预取，因为三个后台调用会吃掉账号 10 次/分钟配额的三成；需要即时感时可显式打开 `prefetchFolders`。所有真正走到 CLI 的调用还经过上游预算闸门（默认 8 次/分钟、80 次/小时，见 `lib/cli.js` 的 `ApiBudget`），配额不足时排队或返回准确的 `Retry-After`，不会把账号打到 429。
+冷路径无法消除：一次列表就是一个来回。打开面板不预取任何其他文件夹；它只检查收件箱，另外三箱只有用户点开时才请求。所有真正走到 CLI 的调用还经过上游预算闸门（默认 8 次/分钟、80 次/小时，见 `lib/cli.js` 的 `ApiBudget`），配额不足时排队或返回准确的 `Retry-After`，不会把账号打到 429。
 
 ## 契约补充（实现时新增，均为增量字段）
 
@@ -90,7 +89,7 @@ Host 内常驻**一个** `message +watch --msg-format event` 进程（`watch: tr
 - `GET /message` 额外返回 `srcDoc`：已拼好 CSP meta 的完整文档，前端直接写进 `iframe.srcdoc`，避免在浏览器侧拼串。
 - 上传接口返回 `201 {uploads:[{id,sha256,size,displayName}]}`。
 - `attachments/cleanup` 的 ② 只接受 `{confirmToken}`：审阅时刻 `cutoff` 由宿主按令牌记录，最终删除集合始终按该 `cutoff` 重算，客户端无法影响。
-- `GET /counts` 返回 `{folders:{inbox|sent|trash|spam:{unread,capped,error?}}, checkedAt}`；单箱失败只把该箱的 `unread` 置 `null`（该行不显示徽标），不拖垮整屏。
+- `GET /counts` 返回 `{folders:{inbox:{unread,capped,error?}}, checkedAt}`；只检查收件箱，其余三箱不返回、不检查；失败只把 `inbox.unread` 置 `null`。
 - `GET /doctor` 的 `features` 增加 `unreadCounts`；`doctor.watch` 返回 `{state, lastEventAt, restarts, error?}`。
 - `GET /events?since=<n>` 返回 `{seq, events:[{seq,dir,id,at}], watch}`；`since` 非负整数，否则 400。
 

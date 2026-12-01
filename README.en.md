@@ -2,7 +2,7 @@
 
 # dsh-agently-qqmail-panel
 
-Current version 0.2.2; verified on Linux (DSH 0.2.2-rc.5).
+Current version 0.2.3; verified on Linux (DSH 0.2.2-rc.5).
 
 Agent Mail panel for [DeepSeek Harness](https://github.com/deepseek-ai): a self-contained mailbox in the sidebar, backed by [`@tencent-qqmail/agently-cli`](https://www.npmjs.com/package/@tencent-qqmail/agently-cli).
 
@@ -16,7 +16,7 @@ The Host half is the only trust boundary — authentication, validation, sanitiz
 - Attach files by upload; download attachments through a verified filesystem path.
 - English and Chinese dictionaries; theme colors inherited from the host.
 - New-mail push: one `message +watch` stream stays alive in the Host, the panel polls a local buffer, and the sidebar icon shows an unread dot. Only `{dir, message_id, occurred_at}` crosses that channel — never a body.
-- A phone layout: below 768px of panel width the three columns become three screens — folders with unread badges, then the list, then the message — each with a back control.
+- A phone layout: below 768px of panel width the three columns become three screens — folders with an inbox-only unread badge, then the list, then the message — each with a back control.
 - Compose and reply are a mail sheet: a header bar (cancel, centered title, send), hairline-separated header rows, a borderless body that fills the pane, and a bottom toolbar for attachments, body format and the mode switches.
 
 ## Review before execute
@@ -69,10 +69,9 @@ All keys are optional; defaults shown.
 | `maxRequestBytes` | `2097152` | Business body cap for non-upload routes. |
 | `listPollMs` | `120000` | List refresh interval. |
 | `listCacheMs` | `60000` | How long one folder page stays warm. A new message invalidates its folder immediately. |
-| `prefetchFolders` | `false` | Warm the other three folders in the background; costs three extra API calls per entry, off by default. |
 | `doctorCacheMs` | `30000` | `/doctor` cache; invalidated on sign-in, sign-out and install. |
-| `countsCacheMs` | `600000` | Unread cache for the folder badges and the sidebar dot. One `+list` call per folder; `?only=inbox` needs just one. |
-| `unreadCounts` | `true` | Show unread badges on the phone folder screen. |
+| `countsCacheMs` | `600000` | Unread cache for the inbox badge and the sidebar dot. One `+list` call for the inbox only. |
+| `unreadCounts` | `true` | Show the inbox unread badge on the phone folder screen; sent/trash/spam are never checked. |
 | `upstreamRequestsPerMinute` | `8` | Plugin-side cap on upstream requests per minute; the account allows 10, reserving room for the watcher and bursts. |
 | `upstreamRequestsPerHour` | `80` | Plugin-side cap on upstream requests per hour; the account allows 200, reserving room for the watcher long poll. |
 | `upstreamMaxWaitMs` | `15000` | Longest time a request may wait for quota; beyond that it returns 429 with an accurate `Retry-After`. |
@@ -91,10 +90,10 @@ All keys are optional; defaults shown.
 - The watch stream dies with sleep, network loss, or an expired grant. The settings card reports the watcher state, and it stops retrying after `watchReconnectMax` instead of looping. A rate limit (exit 7) stops it immediately so it cannot compete with the panel for quota; reload the plugin after the quota recovers to restart it.
 - The unread dot reflects the real inbox unread count: seeded from the Host when the page loads, adjusted as mail arrives or is read, and re-read after a write and when the tab regains focus.
 - Automated reactions — auto-reply, auto-download, keyword rules — are deliberately out of scope: a mail-triggered action would bypass the review step, and anyone who can send you mail would control the trigger. Use the `agently-mail` skill from an Agent, or a scheduled task.
-- Unread badges follow new mail: the Host drops its counts cache on every new-mail event, so a
+- The inbox unread badge follows new mail: the Host drops its counts cache on every new-mail event, so a
   re-read always answers with a fresh number, and the panel re-reads whenever its data is older
   than ten minutes.
-- Unread badges are bounded: the CLI has no count endpoint, so each folder is counted from one page of at most 50 unread messages and shows `50+` beyond that. A folder with nothing unread shows no badge.
+- The inbox unread badge is bounded: the CLI has no count endpoint, so it is counted from one page of at most 50 unread messages and shows `50+` beyond that. Nothing unread means no badge. `Sent/Trash/Spam` are not checked at all; their lists are fetched only when the user opens them.
 - No restore from trash (the CLI has no such subcommand).
 - Plain text and Markdown bodies; no rich-text editor.
 - Drafts live in component state and are lost when the panel switches.
@@ -106,7 +105,7 @@ All keys are optional; defaults shown.
 pnpm install
 ```
 
-The self-test suite — 76 checks over digests, exit codes, sanitizing, file names and routes — is kept
+The self-test suite — 75 checks over digests, exit codes, sanitizing, file names and routes — is kept
 out of this repository and runs locally as `node test/run.mjs`.
 
 Verified against a live mailbox: `--version`/`auth status`/`+me`/`+list`/`+read` normalization, the

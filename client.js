@@ -670,26 +670,6 @@ window.__ModuleLoader__.load({
     }
     /** Fixed cadence for the local event poll; it never spawns a CLI process. */
     const EVENT_POLL_MS = 3000
-    /**
-     * Browsing folders is one network round trip each (~1.5-3s). Warming the
-     * other three pages in the background makes every switch instant; the Host
-     * caches a page for a minute, so the cost is bounded and mostly free.
-     */
-    const PREFETCH_GAP_MS = 120_000
-    let prefetchedAt = 0
-
-    async function prefetchOtherFolders(exclude) {
-      if (Date.now() - prefetchedAt < PREFETCH_GAP_MS) return
-      prefetchedAt = Date.now()
-      for (const dir of ['inbox', 'sent', 'trash', 'spam']) {
-        if (dir === exclude) continue
-        try {
-          await apiRequest(`/list?dir=${dir}&limit=20`)
-        } catch {
-          // Prewarming is best-effort: a failure costs nothing visible.
-        }
-      }
-    }
     /** Set once in apply so the icon can localize without slot props. */
     let panelText = (key) => key
 
@@ -1910,11 +1890,14 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'aqp-scroll' },
           folders.map((name) => {
-            const entry = counts?.[name]
-            const unread = typeof entry?.unread === 'number' ? entry.unread : null
+            // Only the inbox is checked when the panel opens. The other three
+            // folders are fetched on demand, after the user opens them.
+            const isInbox = name === 'inbox'
+            const entry = isInbox ? counts?.inbox : undefined
+            const unread = isInbox && typeof entry?.unread === 'number' ? entry.unread : null
             // Nothing unread means no badge at all: a row of zeroes is noise.
-            const label = unread === null ? (countsLoading ? '\u2026' : '') : unread > 0 ? (entry.capped ? `${unread}+` : String(unread)) : ''
-            const spoken = unread !== null && unread > 0
+            const label = !isInbox ? '' : unread === null ? (countsLoading ? '\u2026' : '') : unread > 0 ? (entry.capped ? `${unread}+` : String(unread)) : ''
+            const spoken = isInbox && unread !== null && unread > 0
               ? t('folder.countAria', { name: t(`folder.${name}`), count: entry.capped ? `${unread}+` : String(unread) })
               : t(`folder.${name}`)
             return h(
@@ -2113,7 +2096,6 @@ window.__ModuleLoader__.load({
         if (loadedKey.current === key) return
         loadedKey.current = key
         void loadList()
-        if (doctor?.features?.prefetchFolders !== false) void prefetchOtherFolders(folder)
       }, [doctor, gate, folder, mobileLayer, narrow, searchMode, loadList])
 
       // Entering narrow mode with a message open should show that message.
@@ -2123,11 +2105,13 @@ window.__ModuleLoader__.load({
         if (narrow && !was) setMobileLayer(selectedId !== null ? 'reader' : 'folders')
       }, [narrow, selectedId])
 
-      const loadCounts = useCallback(async (force = false) => {
+      const loadCounts = useCallback(async () => {
         setCountsLoading(true)
         setCountsError(null)
         try {
-          const payload = await apiRequest(force ? '/counts?refresh=1' : '/counts')
+          // Opening the folder screen checks the inbox only; sent/trash/spam
+          // are not touched until the user opens them.
+          const payload = await apiRequest('/counts?only=inbox')
           countsFetchedAt.current = Date.now()
           unreadFetchedAt = countsFetchedAt.current
           setCounts(payload.folders ?? {})
@@ -2152,7 +2136,7 @@ window.__ModuleLoader__.load({
         if (!narrow || mobileLayer !== 'folders') return
         if (doctor?.features?.unreadCounts !== true) return
         if (Date.now() - countsFetchedAt.current < COUNTS_REFRESH_MS) return
-        void loadCounts(false)
+        void loadCounts()
       }, [counts, doctor, loadCounts, mobileLayer, narrow])
 
       const scheduleListRefresh = useCallback(() => {
