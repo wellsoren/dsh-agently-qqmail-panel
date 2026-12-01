@@ -2,6 +2,8 @@
 
 # dsh-agently-qqmail-panel
 
+Current version 0.2.2; verified on Linux (DSH 0.2.2-rc.5).
+
 Agent Mail panel for [DeepSeek Harness](https://github.com/deepseek-ai): a self-contained mailbox in the sidebar, backed by [`@tencent-qqmail/agently-cli`](https://www.npmjs.com/package/@tencent-qqmail/agently-cli).
 
 The Host half is the only trust boundary — authentication, validation, sanitizing, confirmation tokens and every write to disk happen there. The browser half only renders and collects form input.

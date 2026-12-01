@@ -2,6 +2,8 @@
 
 # dsh-agently-qqmail-panel
 
+当前版本 0.2.2；已在 Linux（DSH 0.2.2-rc.5）上验证。
+
 面向 [DeepSeek Harness](https://github.com/deepseek-ai) 的 Agent Mail 面板：侧边栏中的自包含邮箱，能力由 [`@tencent-qqmail/agently-cli`](https://www.npmjs.com/package/@tencent-qqmail/agently-cli) 提供。
 
 Host 端是唯一的信任边界 —— 鉴权、参数校验、清洗、确认令牌以及每一次落盘都发生在那里；浏览器端只负责渲染与收集表单输入。
