@@ -64,7 +64,10 @@ export function resolveConfig(ctx, raw = {}) {
     doctorCacheMs: asPositiveInt(raw.doctorCacheMs, 30_000, 0),
     countsCacheMs: asPositiveInt(raw.countsCacheMs, 600_000, 0),
     unreadCounts: raw.unreadCounts !== false && raw.folderCounts !== false,
-    watch: raw.watch !== false,
+    // A `+watch` process keeps long-polling the mail service; measured at a
+    // few requests per minute it can consume most of the 200/hour account
+    // budget. Read mail first: the watcher is opt-in.
+    watch: raw.watch === true,
     watchBufferSize: asPositiveInt(raw.watchBufferSize, 50, 1),
     watchReconnectMax: asPositiveInt(raw.watchReconnectMax, 6, 0),
     unreadPollMs: asPositiveInt(raw.unreadPollMs, 60_000, 5000),

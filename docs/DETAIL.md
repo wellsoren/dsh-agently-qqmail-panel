@@ -55,7 +55,7 @@
 
 ## 新邮件推送（`+watch`）
 
-Host 内常驻**一个** `message +watch --msg-format event` 进程（`watch: true`，默认开）。三条不可让步的约束：
+Host 内最多常驻**一个** `message +watch --msg-format event` 进程（`watch: true` 时才启动，**默认关闭**）。`+watch` 是长轮询，实测连接约 2–3 次请求/分钟，单它一小时就能吃掉 200 次账号配额的大半，所以默认不启动，需要新邮件推送时才显式开启。三条不可让步的约束：
 
 1. **只用 `event` 模式。** 它输出 `{dir, message_id, occurred_at}`，没有任何邮件内容；正文永远只能经 `/message` 的清洗链路进入浏览器。实测事件格式就是这么一行 NDJSON。
 2. **只用 `stdout: 'pipe'`。** 收集模式（collect）会为长驻进程持续写 spill 文件，永不回收；这里逐行解析原始流，并限制单行 64 KB。
@@ -63,7 +63,7 @@ Host 内常驻**一个** `message +watch --msg-format event` 进程（`watch: tr
 
 事件只进环形缓冲（`watchBufferSize`），`GET /events?since=<seq>` 本地返回增量：**不 spawn CLI、不耗 API 配额**，所以客户端可以每 3 秒轮询一次（`EVENT_POLL_MS`）。客户端侧：
 
-- 收到收件箱事件 → 提示条「N 封新邮件」+ 文件夹徽标本地 +N（下次进入文件夹页时用 `/counts?refresh=1` 校正）+ 列表防抖刷新 1.5s；
+- 收到收件箱事件 → 提示条「N 封新邮件」+ 收件箱角标本地 +N（下次进入文件夹页时用 `/counts?refresh=1` 校正）+ 列表防抖刷新 1.5s；
 - 侧边栏图标的未读点由**模块级共享 store**驱动，独立于面板是否挂载——否则面板没打开就永远不亮。它的语义是**真实未读数**，而非「离开后新到了几封」：页面加载时用 `GET /counts?only=inbox`（1 次调用）取权威值，收到事件本地 +N，打开一封未读邮件后 -1（`+read` 已在服务端置读，不额外请求），任何写操作后与标签页重新可见时各刷新一次。
 - 未读点随真实未读数归零而消失，不靠「看过收件箱」清除；`?only=inbox` 只为单箱取数，避免为了一个点花四次调用。
 

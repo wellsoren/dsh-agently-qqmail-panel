@@ -2,7 +2,7 @@
 
 # dsh-agently-qqmail-panel
 
-Current version 0.2.3; verified on Linux (DSH 0.2.2-rc.5).
+Current version 0.2.4; verified on Linux (DSH 0.2.2-rc.5).
 
 Agent Mail panel for [DeepSeek Harness](https://github.com/deepseek-ai): a self-contained mailbox in the sidebar, backed by [`@tencent-qqmail/agently-cli`](https://www.npmjs.com/package/@tencent-qqmail/agently-cli).
 
@@ -15,7 +15,7 @@ The Host half is the only trust boundary — authentication, validation, sanitiz
 - Write, reply, reply-all, forward, move to trash, delete permanently, empty the trash.
 - Attach files by upload; download attachments through a verified filesystem path.
 - English and Chinese dictionaries; theme colors inherited from the host.
-- New-mail push: one `message +watch` stream stays alive in the Host, the panel polls a local buffer, and the sidebar icon shows an unread dot. Only `{dir, message_id, occurred_at}` crosses that channel — never a body.
+- New-mail push (optional, off by default): when enabled, one `message +watch` stream stays alive in the Host, the panel polls a local buffer, and the sidebar icon shows an unread dot. Only `{dir, message_id, occurred_at}` crosses that channel — never a body; the long poll keeps spending request quota.
 - A phone layout: below 768px of panel width the three columns become three screens — folders with an inbox-only unread badge, then the list, then the message — each with a back control.
 - Compose and reply are a mail sheet: a header bar (cancel, centered title, send), hairline-separated header rows, a borderless body that fills the pane, and a bottom toolbar for attachments, body format and the mode switches.
 
@@ -75,7 +75,7 @@ All keys are optional; defaults shown.
 | `upstreamRequestsPerMinute` | `8` | Plugin-side cap on upstream requests per minute; the account allows 10, reserving room for the watcher and bursts. |
 | `upstreamRequestsPerHour` | `80` | Plugin-side cap on upstream requests per hour; the account allows 200, reserving room for the watcher long poll. |
 | `upstreamMaxWaitMs` | `15000` | Longest time a request may wait for quota; beyond that it returns 429 with an accurate `Retry-After`. |
-| `watch` | `true` | Keep the new-mail stream alive while the plugin is active; its long poll spends quota, so set it to `false` on a tight account. |
+| `watch` | `false` | Keep the new-mail stream alive. `+watch` long polling measures about 2–3 requests/minute and eats most of the 200/hour budget, so it is off by default. |
 | `watchBufferSize` | `50` | Events retained for a panel that opens later. |
 | `watchReconnectMax` | `6` | Restarts before the watcher reports `failed` and stops. |
 | `unreadPollMs` | `60000` | Unread poll interval. |
@@ -87,7 +87,7 @@ All keys are optional; defaults shown.
 
 - Verified on Linux only; Windows and macOS are untested.
 - Polling only — no real-time push.
-- The watch stream dies with sleep, network loss, or an expired grant. The settings card reports the watcher state, and it stops retrying after `watchReconnectMax` instead of looping. A rate limit (exit 7) stops it immediately so it cannot compete with the panel for quota; reload the plugin after the quota recovers to restart it.
+- The watch stream is off by default; when enabled its long poll keeps spending request quota. It dies with sleep, network loss, or an expired grant. The settings card reports the watcher state, and it stops retrying after `watchReconnectMax` instead of looping. A rate limit (exit 7) stops it immediately so it cannot compete with the panel for quota; reload the plugin after the quota recovers to restart it.
 - The unread dot reflects the real inbox unread count: seeded from the Host when the page loads, adjusted as mail arrives or is read, and re-read after a write and when the tab regains focus.
 - Automated reactions — auto-reply, auto-download, keyword rules — are deliberately out of scope: a mail-triggered action would bypass the review step, and anyone who can send you mail would control the trigger. Use the `agently-mail` skill from an Agent, or a scheduled task.
 - The inbox unread badge follows new mail: the Host drops its counts cache on every new-mail event, so a
